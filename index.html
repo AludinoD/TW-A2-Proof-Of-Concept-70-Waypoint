@@ -1,11 +1,304 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
-</head>
-<body>
-    
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Waypoint - Landing Page</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/landing.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a href="index.html" class="brand-logo" aria-label="Waypoint Home">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>Waypoint</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Primary">
+          <a href="#preview">Journal &amp; Map</a>
+          <a href="#features">How It Works</a>
+        </nav>
+
+        <div class="nav-actions">
+          <a href="pages/auth.html?mode=login" class="btn btn-secondary"
+            >Log In</a
+          >
+          <a href="pages/auth.html?mode=register" class="btn btn-primary"
+            >Create Account</a
+          >
+          <button
+            id="theme-toggle"
+            type="button"
+            class="icon-btn"
+            aria-label="Toggle theme"
+          ></button>
+          <button
+            id="menu-toggle"
+            type="button"
+            class="icon-btn menu-toggle"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-drawer"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div id="mobile-drawer" class="mobile-drawer" hidden>
+      <nav class="mobile-drawer-links" aria-label="Mobile navigation">
+        <a href="#preview">Journal &amp; Map</a>
+        <a href="#features">How It Works</a>
+      </nav>
+      <div class="mobile-drawer-cta">
+        <a href="pages/auth.html?mode=register" class="btn btn-primary"
+          >Create Account</a
+        >
+        <a href="pages/auth.html?mode=login" class="btn btn-secondary"
+          >Log In</a
+        >
+      </div>
+    </div>
+
+    <main>
+      <section class="hero">
+        <div class="container hero-grid">
+          <div>
+            <p class="hero-eyebrow">Personal Travel Archive</p>
+            <h1 class="hero-title">Every journey has a story.</h1>
+            <p class="hero-copy">
+              Your journeys are made of little moments. Keep them somewhere
+              special. Capture the places you've visited, the experiences you've
+              had, and the memories you want to keep.
+            </p>
+            <div class="hero-cta">
+              <a href="pages/auth.html?mode=register" class="btn btn-primary"
+                >Start Your Journal</a
+              >
+              <a href="pages/auth.html?mode=login" class="btn btn-secondary"
+                >Log In</a
+              >
+            </div>
+          </div>
+
+          <div class="hero-note-stack">
+            <figure class="hero-frame">
+              <img
+                src="https://images.unsplash.com/photo-1533105079780-92b9be482077?auto=format&fit=crop&w=1400&q=80"
+                alt="Cliffside coastal village overlooking the Mediterranean Sea"
+              />
+            </figure>
+            <div class="field-strip">
+              <span class="field-place">Amalfi Coast, Italy · Sep 18</span>
+              <span class="field-coords">40.6333° N, 14.6029° E</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="preview" class="section">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Entries and places, kept together</h2>
+              <p class="section-subtitle">
+                Every journal entry pairs written notes and photos with the
+                exact place on your map.
+              </p>
+            </div>
+          </div>
+
+          <div class="journal-spread">
+            <article class="lead-story">
+              <img
+                src="https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?auto=format&fit=crop&w=1200&q=80"
+                alt="Mount Fuji rising above calm morning waters and mist"
+              />
+              <div class="lead-story-body">
+                <div class="story-meta">
+                  Mount Fuji &amp; Kawaguchiko, Japan · Oct 26 · 35.3606° N,
+                  138.7274° E
+                </div>
+                <h3>First Light Behind Mount Fuji</h3>
+                <p>
+                  Arrived by the lakeshore before dawn while low mist lingered
+                  along the pines. Within twenty minutes the snow ridge turned
+                  pale rose and the water went still.
+                </p>
+              </div>
+            </article>
+
+            <div class="story-list">
+              <article class="story-row">
+                <img
+                  src="https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?auto=format&fit=crop&w=600&q=80"
+                  alt="Whitewashed cliffside buildings in Santorini overlooking blue sea"
+                />
+                <div>
+                  <div class="story-meta">Santorini, Greece · Jul 12</div>
+                  <h3>Golden Hour in Oia</h3>
+                  <p>
+                    Warm stone steps above the caldera as boats headed back into
+                    the bay.
+                  </p>
+                </div>
+              </article>
+
+              <article class="story-row">
+                <img
+                  src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80"
+                  alt="Turquoise alpine lake framed by pine forests and mountain peaks"
+                />
+                <div>
+                  <div class="story-meta">Banff, Canada · Aug 29</div>
+                  <h3>Turquoise Waters at Moraine Lake</h3>
+                  <p>
+                    Glacial blue water under crisp mountain air after an early
+                    morning walk.
+                  </p>
+                </div>
+              </article>
+
+              <article class="story-row">
+                <img
+                  src="https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&w=600&q=80"
+                  alt="Colorful coastal houses along a hillside in Cinque Terre"
+                />
+                <div>
+                  <div class="story-meta">Cinque Terre, Italy · Sep 22</div>
+                  <h3>Harbor Steps in Manarola</h3>
+                  <p>
+                    Salt breeze off the Ligurian coast and late afternoon light
+                    on pastel walls.
+                  </p>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div class="map-spread">
+            <div class="map-canvas-mock">
+              <button
+                type="button"
+                class="pin-btn"
+                data-note="Mount Fuji, Japan — First Light Behind Mount Fuji"
+              >
+                <span>●</span> 35.3606° N, 138.7274° E · Mount Fuji
+              </button>
+              <button
+                type="button"
+                class="pin-btn"
+                data-note="Santorini, Greece — Golden Hour in Oia"
+              >
+                <span>●</span> 36.4618° N, 25.3753° E · Santorini
+              </button>
+              <button
+                type="button"
+                class="pin-btn"
+                data-note="Banff, Canada — Turquoise Waters at Moraine Lake"
+              >
+                <span>●</span> 51.3217° N, 116.1860° W · Banff
+              </button>
+              <button
+                type="button"
+                class="pin-btn"
+                data-note="Cinque Terre, Italy — Harbor Steps in Manarola"
+              >
+                <span>●</span> 44.1070° N, 9.7285° E · Cinque Terre
+              </button>
+            </div>
+
+            <div class="map-summary">
+              <p class="hero-eyebrow">Leaflet Map View</p>
+              <h3>Revisit every stop where a story happened</h3>
+              <p>
+                Saved coordinates turn into map pins linked directly to your
+                photos and notes. Select any pin in your journal to jump back to
+                that day.
+              </p>
+              <a href="pages/auth.html?mode=register" class="btn btn-primary"
+                >Create Your Journal</a
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="features" class="section">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Made for keeping, not scrolling</h2>
+              <p class="section-subtitle">
+                No bookings, no route planners, and no social feeds—only your
+                own entries, photos, and places.
+              </p>
+            </div>
+          </div>
+
+          <div class="pillars-list">
+            <article class="pillar-item">
+              <span class="pillar-num">01 / CAMERA &amp; PHOTOS</span>
+              <h3>Snap or upload in the moment</h3>
+              <p>
+                Use your device camera with live preview or attach existing
+                photos, pick a cover image, and save entries even without a
+                photo.
+              </p>
+            </article>
+
+            <article class="pillar-item">
+              <span class="pillar-num">02 / COORDINATES &amp; MAP</span>
+              <h3>Save exact spots or type them in</h3>
+              <p>
+                Pull current coordinates with one click or enter places
+                manually, then browse them on your personal travel map.
+              </p>
+            </article>
+
+            <article class="pillar-item">
+              <span class="pillar-num">03 / OFFLINE FIRST</span>
+              <h3>Keep writing when signal drops</h3>
+              <p>
+                Log memories and photos offline while traveling, then sync
+                smoothly to your account once you are back online.
+              </p>
+            </article>
+
+            <article class="pillar-item">
+              <span class="pillar-num">04 / PRIVATE ACCOUNT</span>
+              <h3>Yours across every device</h3>
+              <p>
+                Your memories stay private to your account, backed by cloud sync
+                plus data export and import controls.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span><strong>Waypoint</strong> — Every journey has a story.</span>
+        <div class="footer-links">
+          <a href="pages/auth.html?mode=login">Log In</a>
+          <a href="pages/auth.html?mode=register">Create Account</a>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="js/landing.js"></script>
+  </body>
 </html>

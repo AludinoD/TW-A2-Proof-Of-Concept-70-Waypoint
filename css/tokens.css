@@ -1,0 +1,48 @@
+/* css/tokens.css */
+:root {
+  --bg-canvas: #efece6;
+  --bg-surface: #ffffff;
+  --bg-subtle: #e5e0d6;
+
+  --text-primary: #1a1816;
+  --text-secondary: #504a42;
+
+  --accent-primary: #b05230;
+  --accent-primary-hover: #964224;
+  --accent-secondary: #285f45;
+  --status-warn: #a36d14;
+
+  --border-subtle: rgba(26, 24, 22, 0.2);
+  --border-strong: rgba(26, 24, 22, 0.34);
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  --shadow-card:
+    0 8px 24px rgba(26, 24, 22, 0.08), 0 1px 3px rgba(26, 24, 22, 0.06);
+  --container-max: 1200px;
+}
+
+:root[data-theme="dark"] {
+  --bg-canvas: #141517;
+  --bg-surface: #1e2024;
+  --bg-subtle: #26292e;
+  --text-primary: #f2efe9;
+  --text-secondary: #a8a298;
+  --accent-primary: #d97a54;
+  --accent-primary-hover: #e38b67;
+  --border-subtle: rgba(242, 239, 233, 0.14);
+  --border-strong: rgba(242, 239, 233, 0.28);
+  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+}
