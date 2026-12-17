@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Waypoint — Home</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../css/tokens.css" />
+    <link rel="stylesheet" href="../css/base.css" />
+    <link rel="stylesheet" href="../css/home.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a href="home.html" class="brand-logo" aria-label="Waypoint Home">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>Waypoint</span>
+        </a>
+
+        <nav class="app-nav-links" aria-label="Journal navigation">
+          <a href="home.html" aria-current="page">Home</a>
+          <a href="journal.html">My Journal</a>
+          <a href="map.html">Travel Map</a>
+          <a href="settings.html">Settings</a>
+        </nav>
+
+        <div class="nav-actions">
+          <button
+            id="theme-toggle"
+            type="button"
+            class="icon-btn"
+            aria-label="Toggle theme"
+          ></button>
+          <a href="add-memory.html" class="btn btn-primary">New Memory</a>
+          <button
+            id="menu-toggle"
+            type="button"
+            class="icon-btn menu-toggle"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-drawer"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div id="mobile-drawer" class="mobile-drawer" hidden>
+      <nav class="mobile-drawer-links" aria-label="Mobile journal navigation">
+        <a href="home.html">Home</a>
+        <a href="journal.html">My Journal</a>
+        <a href="map.html">Travel Map</a>
+        <a href="settings.html">Settings</a>
+      </nav>
+      <div class="mobile-drawer-cta">
+        <a href="add-memory.html" class="btn btn-primary">New Memory</a>
+      </div>
+    </div>
+
+    <main class="dash-main">
+      <div class="container">
+        <div class="dash-header">
+          <div>
+            <p class="dash-eyebrow">Personal Travel Journal</p>
+            <h1 id="welcome-heading" class="dash-title">
+              Welcome back, Traveler
+            </h1>
+            <p class="dash-subtitle">
+              A quiet place to revisit where you've been and what you noticed.
+            </p>
+          </div>
+
+          <div class="dash-header-actions">
+            <button id="sync-status-btn" type="button" class="sync-pill">
+              <span class="sync-dot" aria-hidden="true"></span>
+              <span id="sync-status-label">Online · Synced</span>
+            </button>
+            <a href="journal.html" class="btn btn-secondary"
+              >Browse All Entries</a
+            >
+            <a href="add-memory.html" class="btn btn-primary">New Memory</a>
+          </div>
+        </div>
+
+        <section
+          class="overview-grid"
+          aria-label="Featured memory and travel summary"
+        >
+          <article class="featured-card">
+            <img
+              src="https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?auto=format&fit=crop&w=1400&q=80"
+              alt="Mount Fuji rising above calm morning waters and mist"
+            />
+            <div class="featured-body">
+              <div class="entry-meta">
+                Featured Memory · Mount Fuji, Japan · Oct 26 · 35.3606° N,
+                138.7274° E
+              </div>
+              <h2>First Light Behind Mount Fuji</h2>
+              <p>
+                Stood by Lake Kawaguchiko before sunrise as soft mist lifted off
+                the water and the upper snow caught the first warm light of day.
+              </p>
+              <div class="featured-foot">
+                <a href="entry.html?id=fuji-dawn" class="text-link"
+                  >Read full entry →</a
+                >
+                <a href="add-memory.html" class="text-link"
+                  >Capture another moment</a
+                >
+              </div>
+            </div>
+          </article>
+
+          <div class="side-stack">
+            <div class="stats-pair">
+              <div class="stat-tile">
+                <p class="stat-value">14</p>
+                <p class="stat-label">Recorded memories</p>
+              </div>
+              <div class="stat-tile">
+                <p class="stat-value">9</p>
+                <p class="stat-label">Places visited</p>
+              </div>
+            </div>
+
+            <section class="mini-map-card" aria-label="Map preview">
+              <div class="mini-map-top">
+                <h3>Recent Map Pins</h3>
+                <a href="map.html" class="text-link">Open full map →</a>
+              </div>
+
+              <div class="mini-map-canvas">
+                <button
+                  type="button"
+                  class="mini-pin"
+                  data-note="Mount Fuji, Japan — Oct 26"
+                >
+                  ● 35.3606° N, 138.7274° E · Fuji
+                </button>
+                <button
+                  type="button"
+                  class="mini-pin"
+                  data-note="Santorini, Greece — Jul 12"
+                >
+                  ● 36.4618° N, 25.3753° E · Santorini
+                </button>
+                <button
+                  type="button"
+                  class="mini-pin"
+                  data-note="Banff, Canada — Aug 29"
+                >
+                  ● 51.3217° N, 116.1860° W · Banff
+                </button>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section
+          class="recent-section"
+          aria-label="Recent memories and activity"
+        >
+          <div class="section-bar">
+            <h2>Recent Memories</h2>
+            <a href="journal.html" class="text-link">View full journal →</a>
+          </div>
+
+          <div class="recent-grid">
+            <article class="memory-tile">
+              <img
+                src="https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?auto=format&fit=crop&w=900&q=80"
+                alt="Whitewashed cliffside buildings in Santorini overlooking blue sea"
+              />
+              <div class="memory-tile-body">
+                <div class="entry-meta">Santorini, Greece · Jul 12</div>
+                <h3>Golden Hour in Oia</h3>
+                <p>
+                  Warm stone steps above the caldera as boats headed back into
+                  the bay.
+                </p>
+              </div>
+            </article>
+
+            <article class="memory-tile">
+              <img
+                src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80"
+                alt="Turquoise alpine lake framed by pine forests and mountain peaks"
+              />
+              <div class="memory-tile-body">
+                <div class="entry-meta">Banff, Canada · Aug 29</div>
+                <h3>Turquoise Waters at Moraine Lake</h3>
+                <p>
+                  Glacial blue water under crisp mountain air after an early
+                  morning walk.
+                </p>
+              </div>
+            </article>
+
+            <article class="memory-tile">
+              <img
+                src="https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&w=900&q=80"
+                alt="Colorful coastal houses along a hillside in Cinque Terre"
+              />
+              <div class="memory-tile-body">
+                <div class="entry-meta">Cinque Terre, Italy · Sep 22</div>
+                <h3>Harbor Steps in Manarola</h3>
+                <p>
+                  Salt breeze off the Ligurian coast and late afternoon light on
+                  pastel walls.
+                </p>
+              </div>
+            </article>
+          </div>
+
+          <div class="activity-strip" aria-label="Recent journal activity">
+            <strong>Recent activity</strong>
+            <ul class="activity-list">
+              <li>
+                <span>OCT 26</span> Added photo &amp; coordinates for First
+                Light Behind Mount Fuji
+              </li>
+              <li>
+                <span>SEP 22</span> Updated notes on Harbor Steps in Manarola
+              </li>
+              <li><span>AUG 29</span> Saved Moraine Lake entry</li>
+            </ul>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script type="module" src="../js/home.js"></script>
+  </body>
+</html>
