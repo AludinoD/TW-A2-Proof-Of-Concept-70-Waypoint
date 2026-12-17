@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Waypoint — Create Account</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../css/tokens.css" />
+    <link rel="stylesheet" href="../css/base.css" />
+    <link rel="stylesheet" href="../css/auth.css" />
+  </head>
+  <body class="auth-page">
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a href="../index.html" class="brand-logo" aria-label="Waypoint Home">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>Waypoint</span>
+        </a>
+        <div class="nav-actions">
+          <button
+            id="theme-toggle"
+            type="button"
+            class="icon-btn"
+            aria-label="Toggle theme"
+          ></button>
+          <a href="login.html" class="btn btn-secondary">Log In</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="auth-main">
+      <div class="container auth-layout">
+        <aside class="auth-aside">
+          <p class="auth-eyebrow">Start Your Archive</p>
+          <h1>Keep every place you want to remember.</h1>
+          <p>
+            Create your private Waypoint account to capture photos, coordinates,
+            and stories—online or offline.
+          </p>
+          <ul class="auth-highlights">
+            <li>
+              <span>01</span> No bookings, routes, or public social feeds.
+            </li>
+            <li><span>02</span> Export or import your journal data anytime.</li>
+          </ul>
+        </aside>
+
+        <section class="auth-card" aria-label="Create Account">
+          <div class="auth-card-header">
+            <h2>Create Account</h2>
+            <p>Takes less than a minute to start your journal.</p>
+          </div>
+
+          <form id="register-form" class="auth-form" novalidate>
+            <div class="field-group">
+              <label for="reg-name">Full name</label>
+              <input
+                id="reg-name"
+                type="text"
+                class="field-input"
+                autocomplete="name"
+                placeholder="John Doe"
+              />
+              <p id="reg-name-error" class="field-error" role="alert"></p>
+            </div>
+
+            <div class="field-group">
+              <label for="reg-email">Email address</label>
+              <input
+                id="reg-email"
+                type="email"
+                class="field-input"
+                autocomplete="email"
+                placeholder="you@example.com"
+              />
+              <p id="reg-email-error" class="field-error" role="alert"></p>
+            </div>
+
+            <div class="field-row-2">
+              <div class="field-group">
+                <label for="reg-password">Password</label>
+                <div class="password-wrap">
+                  <input
+                    id="reg-password"
+                    type="password"
+                    class="field-input"
+                    autocomplete="new-password"
+                    placeholder="8+ chars, letter &amp; #"
+                  />
+                  <button
+                    type="button"
+                    class="password-toggle"
+                    data-target="reg-password"
+                    aria-label="Show password"
+                    aria-pressed="false"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"
+                      ></path>
+                      <circle cx="12" cy="12" r="2.8"></circle>
+                    </svg>
+                  </button>
+                </div>
+                <p id="reg-password-error" class="field-error" role="alert"></p>
+              </div>
+
+              <div class="field-group">
+                <label for="reg-confirm">Confirm password</label>
+                <div class="password-wrap">
+                  <input
+                    id="reg-confirm"
+                    type="password"
+                    class="field-input"
+                    autocomplete="new-password"
+                    placeholder="Repeat password"
+                  />
+                  <button
+                    type="button"
+                    class="password-toggle"
+                    data-target="reg-confirm"
+                    aria-label="Show password"
+                    aria-pressed="false"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"
+                      ></path>
+                      <circle cx="12" cy="12" r="2.8"></circle>
+                    </svg>
+                  </button>
+                </div>
+                <p id="reg-confirm-error" class="field-error" role="alert"></p>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary form-submit">
+              Create Account
+            </button>
+          </form>
+
+          <div class="auth-divider">or</div>
+
+          <button id="google-auth-btn" type="button" class="google-btn">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.5c-.2 1.2-.9 2.2-2 2.9v2.4h3.2c1.9-1.7 3.1-4.3 3.1-7.1z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 22c2.7 0 5-.9 6.7-2.5l-3.2-2.4c-.9.6-2.1 1-3.5 1-2.7 0-5-1.8-5.8-4.3H3.4v2.5C5.1 19.8 8.3 22 12 22z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M6.2 13.8c-.2-.6-.3-1.2-.3-1.8s.1-1.2.3-1.8V7.7H3.4C2.5 9.4 2 11.1 2 12s.5 2.6 1.4 4.3l2.8-2.5z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 5.9c1.5 0 2.8.5 3.9 1.5l2.9-2.9C17 2.8 14.7 2 12 2 8.3 2 5.1 4.2 3.4 7.7l2.8 2.5C7 7.7 9.3 5.9 12 5.9z"
+              />
+            </svg>
+            <span>Continue with Google</span>
+          </button>
+
+          <p class="auth-switch">
+            Already have an account? <a href="login.html">Log in</a>
+          </p>
+        </section>
+      </div>
+    </main>
+
+    <script type="module" src="../js/auth.js"></script>
+  </body>
+</html>
