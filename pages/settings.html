@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Waypoint — Account Settings</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet" />
+    <link rel="stylesheet" href="../css/tokens.css" />
+    <link rel="stylesheet" href="../css/base.css" />
+    <link rel="stylesheet" href="../css/home.css" />
+    <link rel="stylesheet" href="../css/settings.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a href="home.html" class="brand-logo" aria-label="Waypoint Home">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>Waypoint</span>
+        </a>
+
+        <nav class="app-nav-links" aria-label="Journal navigation">
+          <a href="home.html">Home</a>
+          <a href="journal.html">My Journal</a>
+          <a href="map.html">Travel Map</a>
+          <a href="settings.html" aria-current="page">Settings</a>
+        </nav>
+
+        <div class="nav-actions">
+          <a href="add-memory.html" class="btn btn-primary settings-add-btn"
+            >+ Add memory</a
+          >
+          <button
+            id="theme-toggle"
+            type="button"
+            class="icon-btn"
+            aria-label="Toggle theme"></button>
+          <button
+            id="menu-toggle"
+            type="button"
+            class="icon-btn menu-toggle"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-drawer">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div id="mobile-drawer" class="mobile-drawer" hidden>
+      <nav class="mobile-drawer-links" aria-label="Mobile journal navigation">
+        <a href="home.html">Home</a>
+        <a href="journal.html">My Journal</a>
+        <a href="map.html">Travel Map</a>
+        <a href="settings.html" aria-current="page">Settings</a>
+        <a href="add-memory.html">Add Memory</a>
+      </nav>
+    </div>
+
+    <main class="container settings-main">
+      <header class="settings-page-head">
+        <h1 class="settings-title">Account <em>settings.</em></h1>
+        <p class="settings-subtitle">
+          Your details, preferences and journal data.
+        </p>
+      </header>
+
+      <div class="settings-layout">
+        <aside class="settings-nav-card" aria-label="Settings sections">
+          <nav class="settings-nav">
+            <a
+              href="#profile"
+              class="settings-nav-link is-active"
+              data-section="profile"
+              >Profile information</a
+            >
+            <a
+              href="#preferences"
+              class="settings-nav-link"
+              data-section="preferences"
+              >Preferences</a
+            >
+            <a
+              href="#password"
+              class="settings-nav-link"
+              data-section="password"
+              >Change password</a
+            >
+            <a href="#data" class="settings-nav-link" data-section="data"
+              >Data management</a
+            >
+            <a href="#sync" class="settings-nav-link" data-section="sync"
+              >Offline &amp; Sync</a
+            >
+            <a
+              href="login.html"
+              id="logout-link"
+              class="settings-nav-link is-logout"
+              >Log out</a
+            >
+          </nav>
+        </aside>
+
+        <div class="settings-sections">
+          <!-- 1. Personal Information -->
+          <section
+            id="profile"
+            class="settings-card"
+            aria-labelledby="profile-heading">
+            <p class="card-kicker">Your profile</p>
+            <h2 id="profile-heading" class="card-title">
+              Personal information
+            </h2>
+            <p class="card-sub">This is how your account appears to you.</p>
+
+            <div class="avatar-row">
+              <div id="avatar-circle" class="avatar-circle" aria-hidden="true">
+                A
+              </div>
+              <div class="avatar-meta">
+                <strong id="avatar-name">John Doe</strong>
+                <span id="avatar-since">Journalling since June 2026</span>
+                <label class="avatar-change-btn">
+                  Change profile photo
+                  <input
+                    id="avatar-input"
+                    type="file"
+                    accept="image/*"
+                    hidden />
+                </label>
+              </div>
+            </div>
+
+            <div class="card-divider"></div>
+
+            <form id="profile-form" class="card-form" novalidate>
+              <div class="field-row">
+                <label class="field">
+                  <span class="field-label">Full name</span>
+                  <input
+                    id="setting-name"
+                    type="text"
+                    class="input"
+                    placeholder="John Doe" />
+                </label>
+                <label class="field">
+                  <span class="field-label">Email address</span>
+                  <input
+                    id="setting-email"
+                    type="email"
+                    class="input"
+                    placeholder="John.Doe@example.com" />
+                </label>
+              </div>
+
+              <label class="field">
+                <span class="field-label">About you</span>
+                <textarea
+                  id="setting-bio"
+                  class="textarea"
+                  rows="3"
+                  placeholder="A little about the traveller behind the journal..."></textarea>
+              </label>
+
+              <div class="card-actions">
+                <button type="submit" class="btn btn-primary">
+                  Save changes
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <!-- 2. Preferences -->
+          <section
+            id="preferences"
+            class="settings-card"
+            aria-labelledby="preferences-heading">
+            <p class="card-kicker">Defaults &amp; appearance</p>
+            <h2 id="preferences-heading" class="card-title">Preferences</h2>
+            <p class="card-sub">
+              Used to pre-fill new entries and sync how your journal and map
+              look.
+            </p>
+
+            <form id="preferences-form" class="card-form" novalidate>
+              <div class="field-row">
+                <label class="field">
+                  <span class="field-label">Home base</span>
+                  <input
+                    id="setting-home"
+                    type="text"
+                    class="input"
+                    placeholder="e.g. Dubai, UAE" />
+                </label>
+                <label class="field">
+                  <span class="field-label">Default country</span>
+                  <input
+                    id="setting-country"
+                    type="text"
+                    class="input"
+                    placeholder="e.g. United Arab Emirates" />
+                </label>
+              </div>
+
+              <div class="field-row">
+                <label class="field">
+                  <span class="field-label">Date format</span>
+                  <select id="setting-date-format" class="select">
+                    <option value="iso">YYYY-MM-DD (2026-12-18)</option>
+                    <option value="dmy">DD MMM YYYY (18 Dec 2026)</option>
+                    <option value="mdy">MMM DD, YYYY (Dec 18, 2026)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Color theme</span>
+                  <select id="setting-theme" class="select">
+                    <option value="light">Light (Warm Paper)</option>
+                    <option value="dark">Dark (Midnight Atlas)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="field-row">
+                <label class="field">
+                  <span class="field-label">Coordinate precision</span>
+                  <select id="setting-precision" class="select">
+                    <option value="2">Standard (2 decimals)</option>
+                    <option value="4">Exact (4 decimals)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="card-actions">
+                <button type="submit" class="btn btn-secondary">
+                  Save preferences
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <!-- 3. Change Password -->
+          <section
+            id="password"
+            class="settings-card"
+            aria-labelledby="password-heading">
+            <p class="card-kicker">Security</p>
+            <h2 id="password-heading" class="card-title">Change password</h2>
+
+            <form id="password-form" class="card-form" novalidate>
+              <label class="field">
+                <span class="field-label">Current password</span>
+                <input
+                  id="current-password"
+                  type="password"
+                  class="input"
+                  placeholder="Current password" />
+              </label>
+
+              <div class="field-row">
+                <label class="field">
+                  <span class="field-label">New password</span>
+                  <input
+                    id="new-password"
+                    type="password"
+                    class="input"
+                    placeholder="New password" />
+                </label>
+                <label class="field">
+                  <span class="field-label">Confirm new password</span>
+                  <input
+                    id="confirm-password"
+                    type="password"
+                    class="input"
+                    placeholder="Confirm password" />
+                </label>
+              </div>
+
+              <div class="card-actions">
+                <button type="submit" class="btn btn-secondary">
+                  Update password
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <!-- 4. Data Management -->
+          <section
+            id="data"
+            class="settings-card"
+            aria-labelledby="data-heading">
+            <p class="card-kicker">Your memories belong to you</p>
+            <h2 id="data-heading" class="card-title">Data management</h2>
+
+            <div class="data-list">
+              <div class="data-row">
+                <div>
+                  <strong>Export your journal</strong>
+                  <p>Download a copy of your memories and details.</p>
+                </div>
+                <button
+                  id="export-json-btn"
+                  type="button"
+                  class="btn btn-secondary data-btn">
+                  Export journal <span aria-hidden="true">↓</span>
+                </button>
+              </div>
+
+              <div class="data-row">
+                <div>
+                  <strong>Import a journal</strong>
+                  <p>Bring in a previously exported Waypoint backup.</p>
+                </div>
+                <label class="btn btn-secondary data-btn file-btn">
+                  Choose file <span aria-hidden="true">↑</span>
+                  <input
+                    id="import-json-input"
+                    type="file"
+                    accept="application/json"
+                    hidden />
+                </label>
+              </div>
+              <div class="data-row data-row-danger">
+                <div>
+                  <strong>Delete your journal</strong>
+                  <p>Permanently remove all saved memories from this device.</p>
+                </div>
+                <button
+                  id="delete-journal-btn"
+                  type="button"
+                  class="btn btn-danger data-btn">
+                  Delete data
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 5. Offline & Synchronisation -->
+          <section
+            id="sync"
+            class="settings-card"
+            aria-labelledby="sync-heading">
+            <p class="card-kicker">Stay in step</p>
+            <h2 id="sync-heading" class="card-title">
+              Offline &amp; synchronisation
+            </h2>
+
+            <div class="sync-banner">
+              <span class="sync-dot" aria-hidden="true"></span>
+              <div>
+                <strong>All caught up</strong>
+                <span id="sync-subtitle">Last synchronised just now</span>
+              </div>
+            </div>
+
+            <p class="sync-note">
+              Memories you create offline will be saved on this device and
+              synchronised when you're connected again.
+            </p>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <script type="module" src="../js/settings.js"></script>
+  </body>
+</html>
