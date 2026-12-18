@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Waypoint — Add Memory</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet" />
+    <link rel="stylesheet" href="../css/tokens.css" />
+    <link rel="stylesheet" href="../css/base.css" />
+    <link rel="stylesheet" href="../css/home.css" />
+    <link rel="stylesheet" href="../css/add-memory.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a href="home.html" class="brand-logo" aria-label="Waypoint Home">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>Waypoint</span>
+        </a>
+
+        <nav class="app-nav-links" aria-label="Journal navigation">
+          <a href="home.html">Home</a>
+          <a href="journal.html">My Journal</a>
+          <a href="map.html">Travel Map</a>
+          <a href="settings.html">Settings</a>
+        </nav>
+
+        <div class="nav-actions">
+          <button
+            id="theme-toggle"
+            type="button"
+            class="icon-btn"
+            aria-label="Toggle theme"></button>
+          <button
+            id="menu-toggle"
+            type="button"
+            class="icon-btn menu-toggle"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-drawer">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div id="mobile-drawer" class="mobile-drawer" hidden>
+      <nav class="mobile-drawer-links" aria-label="Mobile journal navigation">
+        <a href="home.html">Home</a>
+        <a href="journal.html">My Journal</a>
+        <a href="map.html">Travel Map</a>
+        <a href="settings.html">Settings</a>
+      </nav>
+    </div>
+
+    <main class="add-main">
+      <div class="container">
+        <div class="add-hero">
+          <div>
+            <p class="add-kicker">Save a little piece of the journey</p>
+            <h1 class="add-title">Add a <em>memory.</em></h1>
+            <p class="add-subtitle">
+              The details are what make a moment yours.
+            </p>
+          </div>
+          <span class="entry-pill">New entry</span>
+        </div>
+
+        <form id="memory-form" class="add-grid" novalidate>
+          <div class="add-col-main">
+            <!-- 01 The story -->
+            <section
+              class="step-card step-story"
+              aria-labelledby="step-story-title">
+              <div class="step-head">
+                <span class="step-num">01</span>
+                <div>
+                  <h2 id="step-story-title">The story</h2>
+                  <p>Give this memory a name and a brief highlight.</p>
+                </div>
+              </div>
+
+              <div class="field-stack">
+                <div class="field">
+                  <label for="memory-title">Memory title</label>
+                  <input
+                    id="memory-title"
+                    type="text"
+                    class="input"
+                    placeholder="e.g. A slow morning in Florence"
+                    required />
+                </div>
+
+                <div class="field-row-2">
+                  <div class="field">
+                    <label for="memory-date">Date of visit</label>
+                    <input id="memory-date" type="date" class="input" />
+                  </div>
+
+                  <div class="field">
+                    <label for="memory-country">Country</label>
+                    <select id="memory-country" class="select">
+                      <option value="">Select a country</option>
+                      <option value="Japan">Japan</option>
+                      <option value="Italy">Italy</option>
+                      <option value="Greece">Greece</option>
+                      <option value="Canada">Canada</option>
+                      <option value="United Arab Emirates">
+                        United Arab Emirates
+                      </option>
+                      <option value="France">France</option>
+                      <option value="Spain">Spain</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="memory-notes">Your story</label>
+                  <textarea
+                    id="memory-notes"
+                    class="textarea"
+                    placeholder="A quick summary or the most important thing that happened..."></textarea>
+                </div>
+
+                <div class="field">
+                  <label for="tag-input">Tags</label>
+                  <input
+                    id="tag-input"
+                    type="text"
+                    class="input"
+                    placeholder="Add a tag, then press Enter" />
+                  <div id="tag-list" class="tag-list"></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 02 The photographs -->
+            <section
+              class="step-card step-photos"
+              aria-labelledby="step-photos-title">
+              <div class="step-head">
+                <span class="step-num">02</span>
+                <div>
+                  <h2 id="step-photos-title">The photographs</h2>
+                  <p>Add the images that bring this memory back.</p>
+                </div>
+              </div>
+
+              <div
+                id="dropzone"
+                class="dropzone"
+                role="region"
+                aria-label="Drag and drop photographs">
+                <div class="dropzone-icon" aria-hidden="true">+</div>
+                <p class="dropzone-title">Drop your photographs here</p>
+                <p class="dropzone-sub">or browse files from your device</p>
+                <p class="dropzone-hint">
+                  JPG, PNG, or WEBP · First image becomes the cover
+                </p>
+                <div class="dropzone-actions">
+                  <label for="photo-input" class="btn btn-secondary"
+                    >Choose photographs</label
+                  >
+                  <button
+                    id="toggle-camera-btn"
+                    type="button"
+                    class="btn btn-secondary">
+                    Use camera
+                  </button>
+                </div>
+                <input
+                  id="photo-input"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  class="sr-file" />
+              </div>
+
+              <div id="photo-tray" class="photo-tray" hidden></div>
+
+              <div id="camera-box" class="camera-box" hidden>
+                <video id="camera-video" autoplay playsinline muted></video>
+                <div class="camera-actions">
+                  <button
+                    id="capture-photo-btn"
+                    type="button"
+                    class="btn btn-primary">
+                    Capture
+                  </button>
+                  <button
+                    id="flip-camera-btn"
+                    type="button"
+                    class="btn btn-secondary">
+                    Flip camera
+                  </button>
+                  <button
+                    id="stop-camera-btn"
+                    type="button"
+                    class="btn btn-secondary">
+                    Close
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <!-- 03 Journal -->
+            <section
+              class="step-card step-journal"
+              aria-labelledby="step-journal-title">
+              <div class="step-head">
+                <span class="step-num">03</span>
+                <div>
+                  <h2 id="step-journal-title">Journal</h2>
+                  <p>
+                    Write freely about the day, conversations, weather, or small
+                    moments.
+                  </p>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="memory-journal">Full journal entry</label>
+                <textarea
+                  id="memory-journal"
+                  class="textarea-journal"
+                  placeholder="Start writing your journal entry here..."></textarea>
+              </div>
+            </section>
+          </div>
+
+          <!-- Right column: Row 1 = Where was it?, Row 2 = Just for you + actions -->
+          <aside class="add-col-side">
+            <section
+              class="step-card step-place"
+              aria-labelledby="step-place-title">
+              <div class="step-head">
+                <span class="step-num">04</span>
+                <div>
+                  <h2 id="step-place-title">Where was it?</h2>
+                  <p>Add a place to your map.</p>
+                </div>
+              </div>
+
+              <div class="location-body">
+                <button
+                  id="locate-btn"
+                  type="button"
+                  class="btn btn-secondary locate-btn">
+                  Use my current location
+                </button>
+
+                <div class="field">
+                  <label for="memory-place">Search for a place</label>
+                  <input
+                    id="memory-place"
+                    type="text"
+                    class="input"
+                    placeholder="e.g. Oia, Santorini" />
+                </div>
+
+                <div class="map-preview-box">
+                  <div
+                    id="map-preview"
+                    class="map-preview-canvas"
+                    aria-label="Location pin preview"></div>
+                  <p id="coords-note" class="coords-note">
+                    You can also add a location later.
+                  </p>
+                </div>
+                <input id="memory-coords" type="hidden" />
+              </div>
+            </section>
+
+            <div class="side-bottom">
+              <section class="privacy-card" aria-label="Privacy note">
+                <div>
+                  <p class="privacy-kicker">Your journal</p>
+                  <h3>Just for you.</h3>
+                  <p>Your memories are private and only visible to you.</p>
+                </div>
+                <span class="privacy-heart" aria-hidden="true">♡</span>
+              </section>
+
+              <div class="side-actions">
+                <button type="submit" class="btn btn-primary">
+                  Save memory →
+                </button>
+                <a href="journal.html" class="btn btn-secondary">Cancel</a>
+              </div>
+            </div>
+          </aside>
+        </form>
+      </div>
+    </main>
+
+    <script type="module" src="../js/add-memory.js"></script>
+  </body>
+</html>
