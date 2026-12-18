@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Waypoint — Travel Map</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet" />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      crossorigin="" />
+    <link rel="stylesheet" href="../css/tokens.css" />
+    <link rel="stylesheet" href="../css/base.css" />
+    <link rel="stylesheet" href="../css/home.css" />
+    <link rel="stylesheet" href="../css/map.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a href="home.html" class="brand-logo" aria-label="Waypoint Home">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>Waypoint</span>
+        </a>
+
+        <nav class="app-nav-links" aria-label="Journal navigation">
+          <a href="home.html">Home</a>
+          <a href="journal.html">My Journal</a>
+          <a href="map.html" aria-current="page">Travel Map</a>
+          <a href="settings.html">Settings</a>
+        </nav>
+
+        <div class="nav-actions">
+          <a href="add-memory.html" class="btn btn-primary map-add-btn"
+            >+ Add memory</a
+          >
+          <button
+            id="theme-toggle"
+            type="button"
+            class="icon-btn"
+            aria-label="Toggle theme"></button>
+          <button
+            id="menu-toggle"
+            type="button"
+            class="icon-btn menu-toggle"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-drawer">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div id="mobile-drawer" class="mobile-drawer" hidden>
+      <nav class="mobile-drawer-links" aria-label="Mobile journal navigation">
+        <a href="home.html">Home</a>
+        <a href="journal.html">My Journal</a>
+        <a href="map.html" aria-current="page">Travel Map</a>
+        <a href="settings.html">Settings</a>
+        <a href="add-memory.html">Add Memory</a>
+      </nav>
+    </div>
+
+    <main class="map-workspace">
+      <aside id="map-rail" class="map-rail" aria-label="Pinned memories">
+        <button
+          id="sheet-handle"
+          type="button"
+          class="sheet-handle"
+          aria-label="Toggle places sheet">
+          <span class="sheet-handle-bar" aria-hidden="true"></span>
+        </button>
+
+        <div class="map-rail-head">
+          <div>
+            <p class="map-kicker">Atlas</p>
+            <h1 class="map-title">Travel <em>map.</em></h1>
+          </div>
+          <button
+            id="rail-toggle-btn"
+            type="button"
+            class="icon-btn"
+            aria-label="Collapse places list"
+            aria-expanded="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m15 18-6-6 6-6"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div class="map-controls">
+          <input
+            id="map-search"
+            type="search"
+            class="input map-input"
+            placeholder="Search places or titles..." />
+          <div class="map-filter-row">
+            <select
+              id="map-country"
+              class="select map-select"
+              aria-label="Filter by country">
+              <option value="">All countries</option>
+            </select>
+            <button
+              id="fit-pins-btn"
+              type="button"
+              class="btn btn-secondary map-small-btn">
+              Fit pins
+            </button>
+            <button
+              id="locate-me-btn"
+              type="button"
+              class="btn btn-secondary map-small-btn">
+              Near me
+            </button>
+          </div>
+        </div>
+
+        <div class="map-meta-bar">
+          <span id="pin-count" class="mono-stat">0 pins</span>
+          <span id="unpinned-note" class="mono-stat"></span>
+        </div>
+
+        <ul id="pin-list" class="pin-list" role="list"></ul>
+      </aside>
+
+      <div class="map-stage">
+        <button
+          id="rail-reopen-btn"
+          type="button"
+          class="btn btn-secondary rail-reopen-btn"
+          aria-label="Show places list">
+          Places
+        </button>
+
+        <button
+          id="mobile-places-btn"
+          type="button"
+          class="btn btn-secondary mobile-places-btn"
+          aria-expanded="false"
+          aria-controls="map-rail">
+          Places
+        </button>
+
+        <div
+          id="leaflet-map"
+          class="leaflet-canvas"
+          aria-label="Interactive travel map"></div>
+
+        <article
+          id="pin-inspector"
+          class="pin-inspector"
+          hidden
+          aria-live="polite">
+          <button
+            id="inspector-close"
+            type="button"
+            class="inspector-close"
+            aria-label="Close memory preview">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+              <path
+                d="M6 6l12 12M18 6 6 18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round" />
+            </svg>
+          </button>
+          <img id="inspector-img" src="" alt="" />
+          <div class="inspector-body">
+            <p id="inspector-meta" class="inspector-meta"></p>
+            <h2 id="inspector-title"></h2>
+            <p id="inspector-excerpt"></p>
+            <div class="inspector-actions">
+              <a
+                id="inspector-journal-link"
+                href="journal.html"
+                class="btn btn-secondary"
+                >Open in journal</a
+              >
+              <a
+                id="inspector-add-link"
+                href="add-memory.html"
+                class="btn btn-primary"
+                >Add memory here</a
+              >
+            </div>
+          </div>
+        </article>
+      </div>
+    </main>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      crossorigin=""></script>
+    <script type="module" src="../js/map.js"></script>
+  </body>
+</html>

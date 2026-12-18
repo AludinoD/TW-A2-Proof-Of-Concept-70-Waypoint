@@ -1,0 +1,374 @@
+// js/map.js
+import { applyTheme, getSavedTheme, toggleTheme, showNotice } from "./ui.js";
+
+const STORAGE_KEY = "waypoint_journal_entries_v1";
+
+const FALLBACK_ENTRIES = [
+  {
+    id: "seed-florence",
+    title: "A slow morning in Florence",
+    location: "Piazza del Duomo, Florence",
+    country: "Italy",
+    date: "2026-09-14",
+    coords: "43.7731, 11.2560",
+    excerpt: "Espresso by the steps before the bells started ringing.",
+    photo:
+      "https://images.unsplash.com/photo-1543429258-0b363022a3e4?auto=format&fit=crop&w=900&q=80",
+  },
+  {
+    id: "seed-kyoto",
+    title: "Lanterns along Pontocho",
+    location: "Nakagyo Ward, Kyoto",
+    country: "Japan",
+    date: "2026-10-03",
+    coords: "35.0050, 135.7711",
+    excerpt: "Light rain on the alley stones and warm broth.",
+    photo:
+      "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=900&q=80",
+  },
+  {
+    id: "seed-dubai",
+    title: "Creek crossing at dusk",
+    location: "Deira, Dubai",
+    country: "United Arab Emirates",
+    date: "2026-11-22",
+    coords: "25.2707, 55.3353",
+    excerpt: "Abra wake turning copper as the call to prayer echoed.",
+    photo:
+      "https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=900&q=80",
+  },
+];
+
+const COUNTRY_CENTROIDS = {
+  Japan: [35.6762, 139.6503],
+  Italy: [41.9028, 12.4964],
+  Greece: [37.9838, 23.7275],
+  Canada: [45.4215, -75.6972],
+  "United Arab Emirates": [25.2048, 55.2708],
+  France: [48.8566, 2.3522],
+  Spain: [40.4168, -3.7038],
+};
+
+function parseCoords(entry) {
+  if (typeof entry.coords === "string" && entry.coords.includes(",")) {
+    const [latRaw, lngRaw] = entry.coords.split(",");
+    const lat = Number(latRaw.trim());
+    const lng = Number(lngRaw.trim());
+    if (Number.isFinite(lat) && Number.isFinite(lng)) return [lat, lng];
+  }
+  if (entry.country && COUNTRY_CENTROIDS[entry.country]) {
+    return { approx: true, latlng: COUNTRY_CENTROIDS[entry.country] };
+  }
+  return null;
+}
+
+function loadEntries() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if (Array.isArray(raw) && raw.length) return raw;
+  } catch {
+    // ignore storage errors
+  }
+  return FALLBACK_ENTRIES;
+}
+
+// Theme + tile layer sync
+const themeBtn = document.getElementById("theme-toggle");
+const LIGHT_TILES =
+  "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
+const DARK_TILES =
+  "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+
+let map;
+let tileLayer;
+const markersLayer = L.layerGroup();
+const markerById = new Map();
+
+function applyTileTheme(theme) {
+  if (!map) return;
+  if (tileLayer) map.removeLayer(tileLayer);
+  tileLayer = L.tileLayer(theme === "dark" ? DARK_TILES : LIGHT_TILES, {
+    attribution: "&copy; OpenStreetMap &copy; CARTO",
+    maxZoom: 19,
+  }).addTo(map);
+}
+
+const initialTheme = getSavedTheme();
+applyTheme(initialTheme, { animate: false, buttonEl: themeBtn });
+
+themeBtn?.addEventListener("click", () => {
+  const next = toggleTheme(themeBtn);
+  applyTileTheme(next);
+  showNotice(next === "dark" ? "Dark map enabled" : "Light map enabled");
+});
+
+// Mobile drawer
+const menuBtn = document.getElementById("menu-toggle");
+const mobileDrawer = document.getElementById("mobile-drawer");
+menuBtn?.addEventListener("click", () => {
+  const open = menuBtn.getAttribute("aria-expanded") !== "true";
+  menuBtn.setAttribute("aria-expanded", String(open));
+  if (mobileDrawer) mobileDrawer.hidden = !open;
+});
+
+// Desktop rail collapse & reopen
+const workspace = document.querySelector(".map-workspace");
+const railToggleBtn = document.getElementById("rail-toggle-btn");
+const railReopenBtn = document.getElementById("rail-reopen-btn");
+
+function setRailCollapsed(collapsed) {
+  workspace?.classList.toggle("is-rail-collapsed", collapsed);
+  railToggleBtn?.setAttribute("aria-expanded", String(!collapsed));
+  window.setTimeout(() => map?.invalidateSize(), 240);
+}
+
+railToggleBtn?.addEventListener("click", () => {
+  const isCollapsed = workspace?.classList.contains("is-rail-collapsed");
+  setRailCollapsed(!isCollapsed);
+});
+
+railReopenBtn?.addEventListener("click", () => {
+  setRailCollapsed(false);
+});
+
+// Mobile bottom-sheet toggle
+const mapRail = document.getElementById("map-rail");
+const sheetHandle = document.getElementById("sheet-handle");
+const mobilePlacesBtn = document.getElementById("mobile-places-btn");
+
+function setSheetOpen(open) {
+  mapRail?.classList.toggle("is-sheet-open", open);
+  mobilePlacesBtn?.setAttribute("aria-expanded", String(open));
+}
+
+sheetHandle?.addEventListener("click", () => {
+  const open = !mapRail?.classList.contains("is-sheet-open");
+  setSheetOpen(open);
+});
+
+mobilePlacesBtn?.addEventListener("click", () => {
+  const open = !mapRail?.classList.contains("is-sheet-open");
+  setSheetOpen(open);
+});
+
+// Map init
+map = L.map("leaflet-map", { zoomControl: true }).setView([28, 18], 2.4);
+applyTileTheme(initialTheme);
+markersLayer.addTo(map);
+
+// State & DOM
+const entries = loadEntries();
+const searchInput = document.getElementById("map-search");
+const countrySelect = document.getElementById("map-country");
+const pinListEl = document.getElementById("pin-list");
+const pinCountEl = document.getElementById("pin-count");
+const unpinnedNoteEl = document.getElementById("unpinned-note");
+const inspectorEl = document.getElementById("pin-inspector");
+const inspectorClose = document.getElementById("inspector-close");
+
+let activeId = null;
+
+// Populate country filter
+const countries = [
+  ...new Set(entries.map((e) => e.country).filter(Boolean)),
+].sort();
+if (countrySelect) {
+  countries.forEach((c) => {
+    const opt = document.createElement("option");
+    opt.value = c;
+    opt.textContent = c;
+    countrySelect.appendChild(opt);
+  });
+}
+
+function getFilteredEntries() {
+  const q = (searchInput?.value || "").trim().toLowerCase();
+  const country = countrySelect?.value || "";
+  return entries.filter((e) => {
+    const matchesCountry = !country || e.country === country;
+    const hay =
+      `${e.title || ""} ${e.location || ""} ${e.country || ""}`.toLowerCase();
+    const matchesQuery = !q || hay.includes(q);
+    return matchesCountry && matchesQuery;
+  });
+}
+
+function openInspector(entry, latlng) {
+  if (!inspectorEl) return;
+  const img = document.getElementById("inspector-img");
+  const meta = document.getElementById("inspector-meta");
+  const title = document.getElementById("inspector-title");
+  const excerpt = document.getElementById("inspector-excerpt");
+  const journalLink = document.getElementById("inspector-journal-link");
+  const addLink = document.getElementById("inspector-add-link");
+
+  if (img) {
+    img.src = entry.photo || entry.photos?.[0] || "";
+    img.alt = entry.title || "Memory photo";
+  }
+  if (meta) {
+    const coordText = latlng
+      ? `${latlng[0].toFixed(2)}, ${latlng[1].toFixed(2)}`
+      : "";
+    meta.textContent = [entry.location || entry.country, entry.date, coordText]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  if (title) title.textContent = entry.title || "Untitled memory";
+  if (excerpt) excerpt.textContent = entry.excerpt || entry.journalBody || "";
+  if (journalLink)
+    journalLink.href = `journal.html?focus=${encodeURIComponent(entry.id || "")}`;
+  if (addLink && latlng) {
+    const params = new URLSearchParams({
+      lat: latlng[0].toFixed(4),
+      lng: latlng[1].toFixed(4),
+      place: entry.location || "",
+    });
+    addLink.href = `add-memory.html?${params.toString()}`;
+  }
+  inspectorEl.hidden = false;
+}
+
+function selectEntry(entry, { pan = true } = {}) {
+  activeId = entry.id;
+  document.querySelectorAll(".pin-item").forEach((el) => {
+    el.classList.toggle("is-active", el.dataset.id === entry.id);
+  });
+
+  markerById.forEach((marker, id) => {
+    const el = marker.getElement()?.querySelector(".waypoint-pin");
+    el?.classList.toggle("is-active", id === entry.id);
+  });
+
+  if (window.matchMedia("(max-width: 900px)").matches) {
+    setSheetOpen(false);
+  }
+
+  const parsed = parseCoords(entry);
+  const latlng = Array.isArray(parsed) ? parsed : parsed?.latlng;
+  if (latlng && pan) {
+    map.flyTo(latlng, parsed?.approx ? 5 : 11, { duration: 0.65 });
+  }
+  openInspector(entry, latlng);
+}
+
+function render() {
+  const filtered = getFilteredEntries();
+  markersLayer.clearLayers();
+  markerById.clear();
+
+  const bounds = [];
+  let exactCount = 0;
+  let approxCount = 0;
+
+  filtered.forEach((entry) => {
+    const parsed = parseCoords(entry);
+    if (!parsed) return;
+    const isApprox = !Array.isArray(parsed);
+    const latlng = isApprox ? parsed.latlng : parsed;
+    if (isApprox) approxCount += 1;
+    else exactCount += 1;
+
+    bounds.push(latlng);
+
+    const icon = L.divIcon({
+      className: "",
+      html: `<div class="waypoint-pin${entry.id === activeId ? " is-active" : ""}"></div>`,
+      iconSize: [18, 18],
+      iconAnchor: [9, 9],
+    });
+
+    const marker = L.marker(latlng, { icon }).addTo(markersLayer);
+    marker.on("click", () => selectEntry(entry, { pan: true }));
+    markerById.set(entry.id, marker);
+  });
+
+  if (pinCountEl) {
+    pinCountEl.textContent = `${filtered.length} ${filtered.length === 1 ? "pin" : "pins"}`;
+  }
+  if (unpinnedNoteEl) {
+    unpinnedNoteEl.textContent = approxCount
+      ? `${exactCount} exact · ${approxCount} country`
+      : "";
+  }
+
+  if (pinListEl) {
+    if (!filtered.length) {
+      pinListEl.innerHTML = `<li class="pin-empty">No matching memories on the map.</li>`;
+    } else {
+      pinListEl.innerHTML = filtered
+        .map((entry) => {
+          const thumb = entry.photo || entry.photos?.[0] || "";
+          const subText = [
+            entry.location || entry.country || "Saved stop",
+            entry.date,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          return `
+            <li>
+              <button type="button" class="pin-item${entry.id === activeId ? " is-active" : ""}" data-id="${entry.id}">
+                <img class="pin-thumb" src="${thumb}" alt="" loading="lazy" />
+                <div style="min-width:0">
+                  <h2 class="pin-title">${entry.title || "Untitled"}</h2>
+                  <p class="pin-sub">${subText}</p>
+                </div>
+              </button>
+            </li>
+          `;
+        })
+        .join("");
+    }
+  }
+
+  if (bounds.length && !activeId) {
+    map.fitBounds(bounds, { padding: [48, 48], maxZoom: 10 });
+  }
+}
+
+pinListEl?.addEventListener("click", (event) => {
+  const btn = event.target.closest(".pin-item");
+  if (!btn) return;
+  const entry = entries.find((e) => e.id === btn.dataset.id);
+  if (entry) selectEntry(entry, { pan: true });
+});
+
+searchInput?.addEventListener("input", () => {
+  activeId = null;
+  render();
+});
+
+countrySelect?.addEventListener("change", () => {
+  activeId = null;
+  render();
+});
+
+document.getElementById("fit-pins-btn")?.addEventListener("click", () => {
+  const latlngs = [...markerById.values()].map((m) => m.getLatLng());
+  if (latlngs.length)
+    map.fitBounds(latlngs, { padding: [48, 48], maxZoom: 10 });
+});
+
+document.getElementById("locate-me-btn")?.addEventListener("click", () => {
+  if (!navigator.geolocation) {
+    showNotice("Geolocation isn't supported here.");
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      map.flyTo([pos.coords.latitude, pos.coords.longitude], 11, {
+        duration: 0.7,
+      });
+      showNotice("Centered on your location.");
+    },
+    () => showNotice("Couldn't access your current location."),
+  );
+});
+
+inspectorClose?.addEventListener("click", () => {
+  if (inspectorEl) inspectorEl.hidden = true;
+  activeId = null;
+  render();
+});
+
+render();
