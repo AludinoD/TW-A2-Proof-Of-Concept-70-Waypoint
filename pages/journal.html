@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Waypoint — My Journal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet" />
+    <link rel="stylesheet" href="../css/tokens.css" />
+    <link rel="stylesheet" href="../css/base.css" />
+    <link rel="stylesheet" href="../css/home.css" />
+    <link rel="stylesheet" href="../css/journal.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a href="home.html" class="brand-logo" aria-label="Waypoint Home">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>Waypoint</span>
+        </a>
+
+        <nav class="app-nav-links" aria-label="Journal navigation">
+          <a href="home.html">Home</a>
+          <a href="journal.html" aria-current="page">My Journal</a>
+          <a href="map.html">Travel Map</a>
+          <a href="settings.html">Settings</a>
+        </nav>
+
+        <div class="nav-actions">
+          <button
+            id="theme-toggle"
+            type="button"
+            class="icon-btn"
+            aria-label="Toggle theme"></button>
+          <a href="add-memory.html" class="btn btn-primary">Add Memory</a>
+          <button
+            id="menu-toggle"
+            type="button"
+            class="icon-btn menu-toggle"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-drawer">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div id="mobile-drawer" class="mobile-drawer" hidden>
+      <nav class="mobile-drawer-links" aria-label="Mobile journal navigation">
+        <a href="home.html">Home</a>
+        <a href="journal.html">My Journal</a>
+        <a href="map.html">Travel Map</a>
+        <a href="settings.html">Settings</a>
+      </nav>
+      <div class="mobile-drawer-cta">
+        <a href="add-memory.html" class="btn btn-primary">Add Memory</a>
+      </div>
+    </div>
+
+    <main class="journal-main">
+      <div class="container">
+        <div class="journal-header">
+          <div>
+            <p class="journal-eyebrow">Memory Archive</p>
+            <h1 class="journal-title">My Journal</h1>
+            <p class="journal-subtitle">
+              Search, filter, and revisit every entry in your collection.
+            </p>
+          </div>
+        </div>
+
+        <section class="filter-shell" aria-label="Search and filter entries">
+          <div class="filter-primary-row">
+            <div class="filter-search-wrap">
+              <input
+                id="search-input"
+                type="search"
+                class="filter-input"
+                placeholder="Search places, notes, or titles..."
+                aria-label="Search entries" />
+            </div>
+            <button
+              id="filter-toggle-btn"
+              type="button"
+              class="filter-toggle-btn"
+              aria-expanded="false"
+              aria-controls="filter-secondary-grid">
+              <span>Filters</span>
+              <span id="filter-count-badge" class="filter-count-badge" hidden
+                >0</span
+              >
+            </button>
+          </div>
+
+          <div id="filter-secondary-grid" class="filter-secondary-grid">
+            <select
+              id="country-filter"
+              class="filter-select"
+              aria-label="Filter by country">
+              <option value="all">All countries</option>
+            </select>
+
+            <select
+              id="category-filter"
+              class="filter-select"
+              aria-label="Filter by category">
+              <option value="all">All tags</option>
+              <option value="Mountains">Mountains</option>
+              <option value="Coast">Coast</option>
+              <option value="City">City</option>
+              <option value="Food & Culture">Food &amp; Culture</option>
+            </select>
+
+            <select
+              id="month-filter"
+              class="filter-select"
+              aria-label="Filter by month">
+              <option value="all">All dates</option>
+              <option value="2026-10">Oct 2026</option>
+              <option value="2026-09">Sep 2026</option>
+              <option value="2026-08">Aug 2026</option>
+              <option value="2026-07">Jul 2026</option>
+              <option value="2026-06">Jun 2026</option>
+              <option value="2026-05">May 2026</option>
+            </select>
+
+            <select
+              id="sort-select"
+              class="filter-select"
+              aria-label="Sort entries">
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+            </select>
+
+            <button
+              id="reset-filters-btn"
+              type="button"
+              class="btn btn-secondary">
+              Reset
+            </button>
+          </div>
+        </section>
+
+        <div class="results-meta">
+          <span id="results-count">6 memories shown</span>
+          <span
+            >Saved locally for preview · Ready for IndexedDB &amp; MongoDB
+            sync</span
+          >
+        </div>
+
+        <section
+          id="journal-grid"
+          class="journal-grid"
+          aria-label="Journal entries"></section>
+
+        <section id="empty-state" class="empty-state" hidden>
+          <h2>No matching memories</h2>
+          <p>Try clearing a filter or searching with a different place name.</p>
+          <button id="empty-reset-btn" type="button" class="btn btn-secondary">
+            Clear Filters
+          </button>
+        </section>
+        <a
+          href="add-memory.html"
+          class="fab-add-memory"
+          aria-label="Add new memory">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"></path>
+          </svg>
+        </a>
+      </div>
+    </main>
+
+    <dialog id="edit-dialog" class="edit-dialog">
+      <h2>Edit Memory</h2>
+      <form id="edit-form" class="edit-form">
+        <input id="edit-id" type="hidden" />
+        <div class="edit-field">
+          <label for="edit-title">Title</label>
+          <input id="edit-title" type="text" class="filter-input" required />
+        </div>
+        <div class="edit-field">
+          <label for="edit-location">Location (City, Country)</label>
+          <input id="edit-location" type="text" class="filter-input" required />
+        </div>
+        <div class="edit-field">
+          <label for="edit-excerpt">Notes</label>
+          <textarea id="edit-excerpt" required></textarea>
+        </div>
+        <div class="edit-actions">
+          <button id="cancel-edit-btn" type="button" class="btn btn-secondary">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="../js/journal.js"></script>
+  </body>
+</html>
