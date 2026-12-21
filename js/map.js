@@ -1,4 +1,3 @@
-// js/map.js
 import { applyTheme, getSavedTheme, toggleTheme, showNotice } from "./ui.js";
 
 const STORAGE_KEY = "waypoint_journal_entries_v1";
@@ -66,13 +65,10 @@ function loadEntries() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (Array.isArray(raw) && raw.length) return raw;
-  } catch {
-    // ignore storage errors
-  }
+  } catch {}
   return FALLBACK_ENTRIES;
 }
 
-// Theme + tile layer sync
 const themeBtn = document.getElementById("theme-toggle");
 const LIGHT_TILES =
   "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
@@ -216,8 +212,9 @@ function openInspector(entry, latlng) {
   }
   if (title) title.textContent = entry.title || "Untitled memory";
   if (excerpt) excerpt.textContent = entry.excerpt || entry.journalBody || "";
-  if (journalLink)
-    journalLink.href = `journal.html?focus=${encodeURIComponent(entry.id || "")}`;
+  if (journalLink) {
+    journalLink.href = `memory.html?id=${encodeURIComponent(entry.id || "")}`;
+  }
   if (addLink && latlng) {
     const params = new URLSearchParams({
       lat: latlng[0].toFixed(4),
@@ -318,6 +315,15 @@ function render() {
           `;
         })
         .join("");
+    }
+  }
+
+  const focusId = new URLSearchParams(window.location.search).get("focus");
+  if (focusId && !activeId) {
+    const focused = entries.find((e) => String(e.id) === String(focusId));
+    if (focused) {
+      selectEntry(focused, { pan: true });
+      return;
     }
   }
 
