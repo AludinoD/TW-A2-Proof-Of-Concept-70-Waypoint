@@ -97,5 +97,9 @@ export async function deleteEntry(id) {
     await requestJson(`${API_BASE}/${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
-  } catch {}
+  } catch (err) {
+    console.error("deleteEntry failed:", err);
+    writeCachedEntries(current);
+    throw err;
+  }
 }

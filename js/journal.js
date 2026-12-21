@@ -1,4 +1,6 @@
+// js/journal.js
 import { applyTheme, getSavedTheme, toggleTheme, showNotice } from "./ui.js";
+import { listEntries, updateEntry, deleteEntry } from "./api.js";
 
 const STORAGE_KEY = "waypoint_journal_entries_v1";
 const SETTINGS_KEY = "waypoint_settings_v1";
@@ -93,7 +95,7 @@ function normalizeEntry(entry) {
   };
 }
 
-function loadEntries() {
+function loadCachedEntries() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (Array.isArray(raw)) {
@@ -104,14 +106,6 @@ function loadEntries() {
     // ignore storage errors
   }
   return [...FALLBACK_ENTRIES];
-}
-
-function saveEntries(list) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  } catch (err) {
-    console.warn("journal.js: failed to save entries", err);
-  }
 }
 
 function escapeHtml(str = "") {
@@ -140,7 +134,7 @@ menuBtn?.addEventListener("click", () => {
 
 // State & DOM
 const settings = loadSettings();
-let entries = loadEntries();
+let entries = loadCachedEntries();
 
 const gridEl =
   document.getElementById("journal-grid") ||
@@ -330,7 +324,7 @@ resetBtn?.addEventListener("click", resetFilters);
 emptyResetBtn?.addEventListener("click", resetFilters);
 
 // Card Edit / Delete delegation
-gridEl?.addEventListener("click", (e) => {
+gridEl?.addEventListener("click", async (e) => {
   const btn = e.target.closest("button[data-action]");
   if (!btn) return;
   const { action, id } = btn.dataset;
@@ -338,10 +332,17 @@ gridEl?.addEventListener("click", (e) => {
   if (!target) return;
 
   if (action === "delete") {
-    entries = entries.filter((item) => String(item.id) !== String(id));
-    saveEntries(entries);
-    renderEntries();
-    showNotice("Memory deleted");
+    btn.disabled = true;
+    try {
+      await deleteEntry(id);
+      entries = entries.filter((item) => String(item.id) !== String(id));
+      populateDynamicFilters();
+      renderEntries();
+      showNotice("Memory deleted");
+    } catch {
+      btn.disabled = false;
+      showNotice("Couldn't delete memory from database.");
+    }
     return;
   }
 
@@ -358,9 +359,12 @@ gridEl?.addEventListener("click", (e) => {
 
 cancelEditBtn?.addEventListener("click", () => editDialog?.close());
 
-editForm?.addEventListener("submit", (e) => {
+editForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const id = editIdInput.value;
+  const existing = entries.find((item) => String(item.id) === String(id));
+  if (!existing) return;
+
   const rawLoc = editLocationInput.value.trim();
   const parts = rawLoc
     .split(",")
@@ -369,23 +373,46 @@ editForm?.addEventListener("submit", (e) => {
   const country = parts.length > 1 ? parts.pop() : "";
   const location = parts.join(", ") || rawLoc;
 
-  entries = entries.map((item) =>
-    String(item.id) === String(id)
-      ? {
-          ...item,
-          title: editTitleInput.value.trim(),
-          location,
-          country: country || item.country || "",
-          excerpt: editExcerptInput.value.trim(),
-        }
-      : item,
-  );
+  const patch = {
+    title: editTitleInput.value.trim(),
+    location,
+    country: country || existing.country || "",
+    excerpt: editExcerptInput.value.trim(),
+  };
 
-  saveEntries(entries);
-  editDialog?.close();
-  renderEntries();
-  showNotice("Memory updated");
+  const submitBtn = editForm.querySelector('button[type="submit"]');
+  if (submitBtn) submitBtn.disabled = true;
+
+  try {
+    const saved = await updateEntry(id, patch);
+    const merged = normalizeEntry(saved || { ...existing, ...patch });
+    entries = entries.map((item) =>
+      String(item.id) === String(id) ? merged : item,
+    );
+    populateDynamicFilters();
+    editDialog?.close();
+    renderEntries();
+    showNotice("Memory updated");
+  } catch {
+    showNotice("Couldn't update memory in database.");
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
 });
 
-populateDynamicFilters();
-renderEntries();
+async function initJournal() {
+  populateDynamicFilters();
+  renderEntries();
+
+  const remote = await listEntries();
+  if (Array.isArray(remote) && remote.length) {
+    const cleaned = remote.map(normalizeEntry).filter(Boolean);
+    if (cleaned.length) {
+      entries = cleaned;
+      populateDynamicFilters();
+      renderEntries();
+    }
+  }
+}
+
+initJournal();
