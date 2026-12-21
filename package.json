@@ -1,0 +1,24 @@
+{
+  "name": "tw-a2-proof-of-concept-70-waypoint",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AludinoD/TW-A2-Proof-Of-Concept-70-Waypoint.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/AludinoD/TW-A2-Proof-Of-Concept-70-Waypoint/issues"
+  },
+  "homepage": "https://github.com/AludinoD/TW-A2-Proof-Of-Concept-70-Waypoint#readme",
+  "dependencies": {
+    "mongodb": "^7.10.1"
+  }
+}
