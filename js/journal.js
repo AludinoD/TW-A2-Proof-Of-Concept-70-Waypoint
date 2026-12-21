@@ -9,6 +9,7 @@ const FALLBACK_ENTRIES = [
     title: "A slow morning in Florence",
     location: "Piazza del Duomo, Florence",
     country: "Italy",
+    category: "City",
     date: "2026-09-14",
     coords: "43.7731, 11.2560",
     excerpt: "Espresso by the steps before the bells started ringing.",
@@ -20,6 +21,7 @@ const FALLBACK_ENTRIES = [
     title: "Lanterns along Pontocho",
     location: "Nakagyo Ward, Kyoto",
     country: "Japan",
+    category: "Food & Culture",
     date: "2026-10-03",
     coords: "35.0050, 135.7711",
     excerpt: "Light rain on the alley stones and warm broth.",
@@ -31,6 +33,7 @@ const FALLBACK_ENTRIES = [
     title: "Creek crossing at dusk",
     location: "Deira, Dubai",
     country: "United Arab Emirates",
+    category: "Coast",
     date: "2026-11-22",
     coords: "25.2707, 55.3353",
     excerpt: "Abra wake turning copper as the call to prayer echoed.",
@@ -100,7 +103,15 @@ function loadEntries() {
   } catch {
     // ignore storage errors
   }
-  return FALLBACK_ENTRIES;
+  return [...FALLBACK_ENTRIES];
+}
+
+function saveEntries(list) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  } catch (err) {
+    console.warn("journal.js: failed to save entries", err);
+  }
 }
 
 function escapeHtml(str = "") {
@@ -129,7 +140,7 @@ menuBtn?.addEventListener("click", () => {
 
 // State & DOM
 const settings = loadSettings();
-const entries = loadEntries();
+let entries = loadEntries();
 
 const gridEl =
   document.getElementById("journal-grid") ||
@@ -140,20 +151,90 @@ const searchInput =
 const countrySelect =
   document.getElementById("journal-country") ||
   document.getElementById("country-filter");
+const categorySelect = document.getElementById("category-filter");
+const monthSelect = document.getElementById("month-filter");
+const sortSelect = document.getElementById("sort-select");
 const countEl =
+  document.getElementById("results-count") ||
   document.getElementById("journal-count") ||
   document.getElementById("entry-count");
+const emptyEl = document.getElementById("empty-state");
 
-if (countrySelect) {
-  const countries = [
-    ...new Set(entries.map((e) => e.country).filter(Boolean)),
-  ].sort();
-  countries.forEach((country) => {
-    const opt = document.createElement("option");
-    opt.value = country;
-    opt.textContent = country;
-    countrySelect.appendChild(opt);
-  });
+const filterToggleBtn = document.getElementById("filter-toggle-btn");
+const filterSecondaryGrid = document.getElementById("filter-secondary-grid");
+const filterBadge = document.getElementById("filter-count-badge");
+const resetBtn = document.getElementById("reset-filters-btn");
+const emptyResetBtn = document.getElementById("empty-reset-btn");
+
+const editDialog = document.getElementById("edit-dialog");
+const editForm = document.getElementById("edit-form");
+const editIdInput = document.getElementById("edit-id");
+const editTitleInput = document.getElementById("edit-title");
+const editLocationInput = document.getElementById("edit-location");
+const editExcerptInput = document.getElementById("edit-excerpt");
+const cancelEditBtn = document.getElementById("cancel-edit-btn");
+
+function populateDynamicFilters() {
+  if (countrySelect) {
+    const existing = new Set([...countrySelect.options].map((o) => o.value));
+    const countries = [
+      ...new Set(entries.map((e) => e.country).filter(Boolean)),
+    ].sort();
+    countries.forEach((country) => {
+      if (existing.has(country)) return;
+      const opt = document.createElement("option");
+      opt.value = country;
+      opt.textContent = country;
+      countrySelect.appendChild(opt);
+    });
+  }
+
+  if (monthSelect) {
+    const existing = new Set([...monthSelect.options].map((o) => o.value));
+    const months = [
+      ...new Set(
+        entries
+          .map((e) => (typeof e.date === "string" ? e.date.slice(0, 7) : ""))
+          .filter((m) => /^\d{4}-\d{2}$/.test(m)),
+      ),
+    ]
+      .sort()
+      .reverse();
+
+    months.forEach((ym) => {
+      if (existing.has(ym)) return;
+      const [y, m] = ym.split("-");
+      const label = new Date(Number(y), Number(m) - 1, 1).toLocaleDateString(
+        "en-US",
+        { month: "short", year: "numeric" },
+      );
+      const opt = document.createElement("option");
+      opt.value = ym;
+      opt.textContent = label;
+      monthSelect.appendChild(opt);
+    });
+  }
+}
+
+function updateFilterBadge() {
+  if (!filterBadge) return;
+  let active = 0;
+  if ((searchInput?.value || "").trim()) active += 1;
+  if (countrySelect?.value && countrySelect.value !== "all") active += 1;
+  if (categorySelect?.value && categorySelect.value !== "all") active += 1;
+  if (monthSelect?.value && monthSelect.value !== "all") active += 1;
+
+  filterBadge.textContent = String(active);
+  filterBadge.hidden = active === 0;
+}
+
+function resetFilters() {
+  if (searchInput) searchInput.value = "";
+  if (countrySelect) countrySelect.value = "all";
+  if (categorySelect) categorySelect.value = "all";
+  if (monthSelect) monthSelect.value = "all";
+  if (sortSelect) sortSelect.value = "newest";
+  renderEntries();
 }
 
 function renderEntries() {
@@ -163,23 +244,34 @@ function renderEntries() {
   }
 
   const q = (searchInput?.value || "").trim().toLowerCase();
-  const country = countrySelect?.value || "";
-  const hasActiveFilter = Boolean(q || (country && country !== "all"));
+  const country = countrySelect?.value || "all";
+  const category = categorySelect?.value || "all";
+  const month = monthSelect?.value || "all";
+  const sort = sortSelect?.value || "newest";
 
-  const filtered = entries.filter((entry) => {
-    const matchesCountry =
-      !country || country === "all" || entry.country === country;
-    const hay =
-      `${entry.title || ""} ${entry.location || ""} ${entry.country || ""} ${entry.category || ""} ${entry.excerpt || ""}`.toLowerCase();
-    const matchesQuery = !q || hay.includes(q);
-    return matchesCountry && matchesQuery;
-  });
+  updateFilterBadge();
+
+  const filtered = entries
+    .filter((entry) => {
+      const matchesCountry = country === "all" || entry.country === country;
+      const matchesCategory = category === "all" || entry.category === category;
+      const matchesMonth =
+        month === "all" || String(entry.date || "").startsWith(month);
+      const hay =
+        `${entry.title || ""} ${entry.location || ""} ${entry.country || ""} ${entry.category || ""} ${entry.excerpt || ""}`.toLowerCase();
+      const matchesQuery = !q || hay.includes(q);
+      return matchesCountry && matchesCategory && matchesMonth && matchesQuery;
+    })
+    .sort((a, b) => {
+      const da = String(a.date || "");
+      const db = String(b.date || "");
+      return sort === "oldest" ? da.localeCompare(db) : db.localeCompare(da);
+    });
 
   if (countEl) {
     countEl.textContent = `${filtered.length} ${filtered.length === 1 ? "memory" : "memories"} shown`;
   }
 
-  const emptyEl = document.getElementById("empty-state");
   if (!filtered.length) {
     gridEl.innerHTML = "";
     if (emptyEl) emptyEl.hidden = false;
@@ -220,7 +312,80 @@ function renderEntries() {
     .join("");
 }
 
+// Mobile filter toggle
+filterToggleBtn?.addEventListener("click", () => {
+  const expanded = filterToggleBtn.getAttribute("aria-expanded") === "true";
+  const next = !expanded;
+  filterToggleBtn.setAttribute("aria-expanded", String(next));
+  if (filterSecondaryGrid) filterSecondaryGrid.hidden = !next;
+});
+
+// Filters & reset
 searchInput?.addEventListener("input", renderEntries);
 countrySelect?.addEventListener("change", renderEntries);
+categorySelect?.addEventListener("change", renderEntries);
+monthSelect?.addEventListener("change", renderEntries);
+sortSelect?.addEventListener("change", renderEntries);
+resetBtn?.addEventListener("click", resetFilters);
+emptyResetBtn?.addEventListener("click", resetFilters);
 
+// Card Edit / Delete delegation
+gridEl?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  const { action, id } = btn.dataset;
+  const target = entries.find((item) => String(item.id) === String(id));
+  if (!target) return;
+
+  if (action === "delete") {
+    entries = entries.filter((item) => String(item.id) !== String(id));
+    saveEntries(entries);
+    renderEntries();
+    showNotice("Memory deleted");
+    return;
+  }
+
+  if (action === "edit" && editDialog) {
+    editIdInput.value = target.id;
+    editTitleInput.value = target.title || "";
+    editLocationInput.value = [target.location, target.country]
+      .filter(Boolean)
+      .join(", ");
+    editExcerptInput.value = target.excerpt || "";
+    editDialog.showModal();
+  }
+});
+
+cancelEditBtn?.addEventListener("click", () => editDialog?.close());
+
+editForm?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const id = editIdInput.value;
+  const rawLoc = editLocationInput.value.trim();
+  const parts = rawLoc
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const country = parts.length > 1 ? parts.pop() : "";
+  const location = parts.join(", ") || rawLoc;
+
+  entries = entries.map((item) =>
+    String(item.id) === String(id)
+      ? {
+          ...item,
+          title: editTitleInput.value.trim(),
+          location,
+          country: country || item.country || "",
+          excerpt: editExcerptInput.value.trim(),
+        }
+      : item,
+  );
+
+  saveEntries(entries);
+  editDialog?.close();
+  renderEntries();
+  showNotice("Memory updated");
+});
+
+populateDynamicFilters();
 renderEntries();
