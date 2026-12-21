@@ -1,5 +1,6 @@
 // js/add-memory.js
 import { applyTheme, getSavedTheme, toggleTheme, showNotice } from "./ui.js";
+import { createEntry } from "./api.js";
 
 const themeBtn = document.getElementById("theme-toggle");
 applyTheme(getSavedTheme(), { animate: false, buttonEl: themeBtn });
@@ -28,7 +29,6 @@ mobileDrawer?.querySelectorAll("a").forEach((link) => {
   link.addEventListener("click", () => setDrawerOpen(false));
 });
 
-const STORAGE_KEY = "waypoint_journal_entries_v1";
 const dateInput = document.getElementById("memory-date");
 if (dateInput && !dateInput.value) {
   dateInput.value = new Date().toISOString().slice(0, 10);
@@ -277,7 +277,9 @@ locateBtn?.addEventListener("click", () => {
 
 // Save memory
 const form = document.getElementById("memory-form");
-form?.addEventListener("submit", (event) => {
+const submitBtn = form?.querySelector('button[type="submit"]');
+
+form?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const titleEl = document.getElementById("memory-title");
   const title = titleEl?.value.trim() || "";
@@ -316,18 +318,17 @@ form?.addEventListener("submit", (event) => {
     alt: title,
   };
 
-  try {
-    const existing = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    const list = Array.isArray(existing) ? existing : [];
-    list.unshift(entry);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    showNotice("Saved for this session (photo storage limit reached).");
-  }
+  if (submitBtn) submitBtn.disabled = true;
 
-  stopCamera();
-  showNotice("Memory saved.");
-  window.setTimeout(() => {
-    window.location.href = "journal.html";
-  }, 500);
+  try {
+    await createEntry(entry);
+    stopCamera();
+    showNotice("Memory saved.");
+    window.setTimeout(() => {
+      window.location.href = "journal.html";
+    }, 500);
+  } catch {
+    showNotice("Couldn't save memory right now. Please try again.");
+    if (submitBtn) submitBtn.disabled = false;
+  }
 });

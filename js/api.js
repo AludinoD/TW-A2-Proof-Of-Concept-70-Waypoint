@@ -40,9 +40,7 @@ export async function listEntries() {
       writeCachedEntries(entries);
       return entries;
     }
-  } catch {
-    // Backend not wired yet or offline; use local cache
-  }
+  } catch {}
   return cached;
 }
 
@@ -60,8 +58,10 @@ export async function createEntry(entry) {
       body: JSON.stringify(draft),
     });
     const normalized = saved?.entry || saved || draft;
-    const next = [normalized, ...current];
-    writeCachedEntries(next);
+    const latest = readCachedEntries().filter(
+      (item) => String(item.id) !== String(draft.id),
+    );
+    writeCachedEntries([normalized, ...latest]);
     return normalized;
   } catch {
     return draft;
