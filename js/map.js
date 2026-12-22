@@ -26,6 +26,9 @@ function parseCoords(entry) {
 }
 
 const themeBtn = document.getElementById("theme-toggle");
+const EN_TILES =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
+const FALLBACK_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const LIGHT_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const DARK_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
@@ -33,23 +36,105 @@ let map;
 let tileLayer;
 const markersLayer = L.layerGroup();
 const markerById = new Map();
+let userLocationMarker = null;
+let userAccuracyCircle = null;
 
 function applyTileTheme(theme) {
   if (!map) return;
   if (!tileLayer) {
-    tileLayer = L.tileLayer(theme === "dark" ? DARK_TILES : LIGHT_TILES, {
-      attribution: "&copy; OpenStreetMap contributors",
+    tileLayer = L.tileLayer(EN_TILES, {
+      attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
       maxZoom: 19,
-    }).addTo(map);
+    });
+    tileLayer.on("tileerror", () => {
+      if (tileLayer && tileLayer._url !== FALLBACK_TILES) {
+        tileLayer.setUrl(FALLBACK_TILES);
+      }
+    });
+    tileLayer.addTo(map);
   }
   const pane = map.getPane("tilePane");
   if (pane) {
     pane.style.filter =
       theme === "dark"
-        ? "invert(0.92) hue-rotate(180deg) brightness(0.92) contrast(1.05)"
+        ? "invert(0.92) hue-rotate(180deg) saturate(0.85) brightness(0.95)"
         : "";
   }
 }
+
+const gmapsLocateBtn = document.getElementById("gmaps-locate-btn");
+
+function centerOnCurrentLocation(sourceBtn) {
+  if (!navigator.geolocation) {
+    showNotice("Geolocation isn't supported here.");
+    return;
+  }
+
+  gmapsLocateBtn?.classList.add("is-locating");
+  if (sourceBtn) sourceBtn.disabled = true;
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const { latitude, longitude, accuracy } = pos.coords;
+      const latlng = [latitude, longitude];
+
+      if (!userLocationMarker) {
+        const dotIcon = L.divIcon({
+          className: "",
+          html: '<div class="user-location-dot"></div>',
+          iconSize: [16, 16],
+          iconAnchor: [8, 8],
+        });
+        userLocationMarker = L.marker(latlng, {
+          icon: dotIcon,
+          interactive: false,
+        }).addTo(map);
+      } else {
+        userLocationMarker.setLatLng(latlng);
+      }
+
+      const radius = Number.isFinite(accuracy)
+        ? Math.min(Math.max(accuracy, 25), 1500)
+        : 120;
+      if (!userAccuracyCircle) {
+        userAccuracyCircle = L.circle(latlng, {
+          radius,
+          color: "#1a73e8",
+          weight: 1,
+          fillColor: "#1a73e8",
+          fillOpacity: 0.14,
+          interactive: false,
+        }).addTo(map);
+      } else {
+        userAccuracyCircle.setLatLng(latlng).setRadius(radius);
+      }
+
+      map.flyTo(latlng, 15, { duration: 0.75 });
+      gmapsLocateBtn?.classList.remove("is-locating");
+      gmapsLocateBtn?.classList.add("is-active");
+      if (sourceBtn) sourceBtn.disabled = false;
+      showNotice("Centered on your current location.");
+    },
+    (err) => {
+      gmapsLocateBtn?.classList.remove("is-locating");
+      if (sourceBtn) sourceBtn.disabled = false;
+      showNotice(
+        err.code === 1
+          ? "Location permission denied."
+          : "Couldn't access your current location.",
+      );
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 },
+  );
+}
+
+gmapsLocateBtn?.addEventListener("click", () =>
+  centerOnCurrentLocation(gmapsLocateBtn),
+);
+
+document.getElementById("locate-me-btn")?.addEventListener("click", (e) => {
+  centerOnCurrentLocation(e.currentTarget);
+});
 
 const initialTheme = getSavedTheme();
 applyTheme(initialTheme, { animate: false, buttonEl: themeBtn });

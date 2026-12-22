@@ -1,4 +1,8 @@
 /* css/map.css */
+.site-header {
+  position: relative;
+  z-index: 1200;
+}
 .map-add-btn {
   padding-inline: 0.95rem;
   min-height: 36px;
@@ -9,10 +13,60 @@
   display: grid;
   grid-template-columns: 384px minmax(0, 1fr);
   height: calc(100dvh - var(--header-height, 68px));
-  min-height: 540px;
+  min-height: 0;
   overflow: hidden;
   position: relative;
   transition: grid-template-columns 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body:has(.map-workspace) {
+  overflow: hidden;
+  height: 100dvh;
+}
+
+.gmaps-locate-btn {
+  position: absolute;
+  right: 1rem;
+  bottom: 1.25rem;
+  z-index: 500;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    transform 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.gmaps-locate-btn:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.gmaps-locate-btn.is-locating svg {
+  animation: pulse-loc 1s ease-in-out infinite;
+}
+
+.gmaps-locate-btn.is-active {
+  color: #1a73e8;
+}
+
+.user-location-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #1a73e8;
+  border: 3px solid #ffffff;
+  box-shadow:
+    0 0 0 2px rgba(26, 115, 232, 0.35),
+    0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
 .map-workspace.is-rail-collapsed {
@@ -408,6 +462,14 @@
 
 /* Mobile bottom-sheet atlas */
 @media (max-width: 900px) {
+  .mobile-drawer {
+    top: var(--header-height, 64px);
+  }
+
+  .gmaps-locate-btn {
+    right: 0.85rem;
+    bottom: 92px;
+  }
   .app-nav-links,
   .map-add-btn,
   #rail-toggle-btn,
@@ -515,5 +577,17 @@
 
   .pin-inspector img {
     min-height: 120px;
+  }
+}
+
+@keyframes pulse-loc {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.92);
   }
 }
