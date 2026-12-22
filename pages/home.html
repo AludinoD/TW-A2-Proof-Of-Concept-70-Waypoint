@@ -8,8 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+      rel="stylesheet" />
     <link rel="stylesheet" href="../css/tokens.css" />
     <link rel="stylesheet" href="../css/base.css" />
     <link rel="stylesheet" href="../css/home.css" />
@@ -34,8 +33,7 @@
             id="theme-toggle"
             type="button"
             class="icon-btn"
-            aria-label="Toggle theme"
-          ></button>
+            aria-label="Toggle theme"></button>
           <a href="add-memory.html" class="btn btn-primary">New Memory</a>
           <button
             id="menu-toggle"
@@ -43,8 +41,7 @@
             class="icon-btn menu-toggle"
             aria-label="Open navigation menu"
             aria-expanded="false"
-            aria-controls="mobile-drawer"
-          >
+            aria-controls="mobile-drawer">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 7h16M4 12h16M4 17h16"></path>
             </svg>
@@ -81,7 +78,7 @@
           <div class="dash-header-actions">
             <button id="sync-status-btn" type="button" class="sync-pill">
               <span class="sync-dot" aria-hidden="true"></span>
-              <span id="sync-status-label">Online · Synced</span>
+              <span id="sync-status-label">Syncing…</span>
             </button>
             <a href="journal.html" class="btn btn-secondary"
               >Browse All Entries</a
@@ -92,29 +89,25 @@
 
         <section
           class="overview-grid"
-          aria-label="Featured memory and travel summary"
-        >
-          <article class="featured-card">
-            <img
-              src="https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?auto=format&fit=crop&w=1400&q=80"
-              alt="Mount Fuji rising above calm morning waters and mist"
-            />
-            <div class="featured-body">
-              <div class="entry-meta">
-                Featured Memory · Mount Fuji, Japan · Oct 26 · 35.3606° N,
-                138.7274° E
-              </div>
-              <h2>First Light Behind Mount Fuji</h2>
-              <p>
-                Stood by Lake Kawaguchiko before sunrise as soft mist lifted off
-                the water and the upper snow caught the first warm light of day.
+          aria-label="Featured memory and travel summary">
+          <article id="featured-card" class="featured-card">
+            <div class="featured-body home-empty-card">
+              <div class="entry-meta">Featured Memory</div>
+              <h2 id="featured-title">No memories yet</h2>
+              <p id="featured-excerpt">
+                Your latest journal entry will appear here once you add a
+                memory.
               </p>
               <div class="featured-foot">
-                <a href="entry.html?id=fuji-dawn" class="text-link"
-                  >Read full entry →</a
+                <a id="featured-link" href="add-memory.html" class="text-link"
+                  >Add your first memory →</a
                 >
-                <a href="add-memory.html" class="text-link"
-                  >Capture another moment</a
+                <a
+                  id="featured-map-link"
+                  href="map.html"
+                  class="text-link"
+                  hidden
+                  >View on map</a
                 >
               </div>
             </div>
@@ -123,11 +116,11 @@
           <div class="side-stack">
             <div class="stats-pair">
               <div class="stat-tile">
-                <p class="stat-value">14</p>
+                <p id="stat-memories" class="stat-value">0</p>
                 <p class="stat-label">Recorded memories</p>
               </div>
               <div class="stat-tile">
-                <p class="stat-value">9</p>
+                <p id="stat-places" class="stat-value">0</p>
                 <p class="stat-label">Places visited</p>
               </div>
             </div>
@@ -138,28 +131,8 @@
                 <a href="map.html" class="text-link">Open full map →</a>
               </div>
 
-              <div class="mini-map-canvas">
-                <button
-                  type="button"
-                  class="mini-pin"
-                  data-note="Mount Fuji, Japan — Oct 26"
-                >
-                  ● 35.3606° N, 138.7274° E · Fuji
-                </button>
-                <button
-                  type="button"
-                  class="mini-pin"
-                  data-note="Santorini, Greece — Jul 12"
-                >
-                  ● 36.4618° N, 25.3753° E · Santorini
-                </button>
-                <button
-                  type="button"
-                  class="mini-pin"
-                  data-note="Banff, Canada — Aug 29"
-                >
-                  ● 51.3217° N, 116.1860° W · Banff
-                </button>
+              <div id="mini-map-canvas" class="mini-map-canvas">
+                <p class="home-muted">No pinned coordinates yet.</p>
               </div>
             </section>
           </div>
@@ -167,71 +140,18 @@
 
         <section
           class="recent-section"
-          aria-label="Recent memories and activity"
-        >
+          aria-label="Recent memories and activity">
           <div class="section-bar">
             <h2>Recent Memories</h2>
             <a href="journal.html" class="text-link">View full journal →</a>
           </div>
 
-          <div class="recent-grid">
-            <article class="memory-tile">
-              <img
-                src="https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?auto=format&fit=crop&w=900&q=80"
-                alt="Whitewashed cliffside buildings in Santorini overlooking blue sea"
-              />
-              <div class="memory-tile-body">
-                <div class="entry-meta">Santorini, Greece · Jul 12</div>
-                <h3>Golden Hour in Oia</h3>
-                <p>
-                  Warm stone steps above the caldera as boats headed back into
-                  the bay.
-                </p>
-              </div>
-            </article>
-
-            <article class="memory-tile">
-              <img
-                src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80"
-                alt="Turquoise alpine lake framed by pine forests and mountain peaks"
-              />
-              <div class="memory-tile-body">
-                <div class="entry-meta">Banff, Canada · Aug 29</div>
-                <h3>Turquoise Waters at Moraine Lake</h3>
-                <p>
-                  Glacial blue water under crisp mountain air after an early
-                  morning walk.
-                </p>
-              </div>
-            </article>
-
-            <article class="memory-tile">
-              <img
-                src="https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&w=900&q=80"
-                alt="Colorful coastal houses along a hillside in Cinque Terre"
-              />
-              <div class="memory-tile-body">
-                <div class="entry-meta">Cinque Terre, Italy · Sep 22</div>
-                <h3>Harbor Steps in Manarola</h3>
-                <p>
-                  Salt breeze off the Ligurian coast and late afternoon light on
-                  pastel walls.
-                </p>
-              </div>
-            </article>
-          </div>
+          <div id="recent-grid" class="recent-grid"></div>
 
           <div class="activity-strip" aria-label="Recent journal activity">
             <strong>Recent activity</strong>
-            <ul class="activity-list">
-              <li>
-                <span>OCT 26</span> Added photo &amp; coordinates for First
-                Light Behind Mount Fuji
-              </li>
-              <li>
-                <span>SEP 22</span> Updated notes on Harbor Steps in Manarola
-              </li>
-              <li><span>AUG 29</span> Saved Moraine Lake entry</li>
+            <ul id="activity-list" class="activity-list">
+              <li class="home-muted">No journal activity yet.</li>
             </ul>
           </div>
         </section>
