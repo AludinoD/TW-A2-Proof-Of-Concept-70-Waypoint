@@ -1,42 +1,6 @@
+// js/map.js
 import { applyTheme, getSavedTheme, toggleTheme, showNotice } from "./ui.js";
-
-const STORAGE_KEY = "waypoint_journal_entries_v1";
-
-const FALLBACK_ENTRIES = [
-  {
-    id: "seed-florence",
-    title: "A slow morning in Florence",
-    location: "Piazza del Duomo, Florence",
-    country: "Italy",
-    date: "2026-09-14",
-    coords: "43.7731, 11.2560",
-    excerpt: "Espresso by the steps before the bells started ringing.",
-    photo:
-      "https://images.unsplash.com/photo-1543429258-0b363022a3e4?auto=format&fit=crop&w=900&q=80",
-  },
-  {
-    id: "seed-kyoto",
-    title: "Lanterns along Pontocho",
-    location: "Nakagyo Ward, Kyoto",
-    country: "Japan",
-    date: "2026-10-03",
-    coords: "35.0050, 135.7711",
-    excerpt: "Light rain on the alley stones and warm broth.",
-    photo:
-      "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=900&q=80",
-  },
-  {
-    id: "seed-dubai",
-    title: "Creek crossing at dusk",
-    location: "Deira, Dubai",
-    country: "United Arab Emirates",
-    date: "2026-11-22",
-    coords: "25.2707, 55.3353",
-    excerpt: "Abra wake turning copper as the call to prayer echoed.",
-    photo:
-      "https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=900&q=80",
-  },
-];
+import { listEntries, readCachedEntries } from "./api.js";
 
 const COUNTRY_CENTROIDS = {
   Japan: [35.6762, 139.6503],
@@ -61,19 +25,9 @@ function parseCoords(entry) {
   return null;
 }
 
-function loadEntries() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-    if (Array.isArray(raw) && raw.length) return raw;
-  } catch {}
-  return FALLBACK_ENTRIES;
-}
-
 const themeBtn = document.getElementById("theme-toggle");
-const LIGHT_TILES =
-  "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
-const DARK_TILES =
-  "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+const LIGHT_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const DARK_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 let map;
 let tileLayer;
@@ -82,11 +36,19 @@ const markerById = new Map();
 
 function applyTileTheme(theme) {
   if (!map) return;
-  if (tileLayer) map.removeLayer(tileLayer);
-  tileLayer = L.tileLayer(theme === "dark" ? DARK_TILES : LIGHT_TILES, {
-    attribution: "&copy; OpenStreetMap &copy; CARTO",
-    maxZoom: 19,
-  }).addTo(map);
+  if (!tileLayer) {
+    tileLayer = L.tileLayer(theme === "dark" ? DARK_TILES : LIGHT_TILES, {
+      attribution: "&copy; OpenStreetMap contributors",
+      maxZoom: 19,
+    }).addTo(map);
+  }
+  const pane = map.getPane("tilePane");
+  if (pane) {
+    pane.style.filter =
+      theme === "dark"
+        ? "invert(0.92) hue-rotate(180deg) brightness(0.92) contrast(1.05)"
+        : "";
+  }
 }
 
 const initialTheme = getSavedTheme();
@@ -153,7 +115,7 @@ applyTileTheme(initialTheme);
 markersLayer.addTo(map);
 
 // State & DOM
-const entries = loadEntries();
+let entries = [];
 const searchInput = document.getElementById("map-search");
 const countrySelect = document.getElementById("map-country");
 const pinListEl = document.getElementById("pin-list");
@@ -164,17 +126,22 @@ const inspectorClose = document.getElementById("inspector-close");
 
 let activeId = null;
 
-// Populate country filter
-const countries = [
-  ...new Set(entries.map((e) => e.country).filter(Boolean)),
-].sort();
-if (countrySelect) {
+function populateCountryFilter() {
+  if (!countrySelect) return;
+  const current = countrySelect.value;
+  countrySelect.innerHTML = `<option value="">All countries</option>`;
+  const countries = [
+    ...new Set(entries.map((e) => e.country).filter(Boolean)),
+  ].sort();
   countries.forEach((c) => {
     const opt = document.createElement("option");
     opt.value = c;
     opt.textContent = c;
     countrySelect.appendChild(opt);
   });
+  if (current && countries.includes(current)) {
+    countrySelect.value = current;
+  }
 }
 
 function getFilteredEntries() {
@@ -229,12 +196,12 @@ function openInspector(entry, latlng) {
 function selectEntry(entry, { pan = true } = {}) {
   activeId = entry.id;
   document.querySelectorAll(".pin-item").forEach((el) => {
-    el.classList.toggle("is-active", el.dataset.id === entry.id);
+    el.classList.toggle("is-active", el.dataset.id === String(entry.id));
   });
 
   markerById.forEach((marker, id) => {
     const el = marker.getElement()?.querySelector(".waypoint-pin");
-    el?.classList.toggle("is-active", id === entry.id);
+    el?.classList.toggle("is-active", String(id) === String(entry.id));
   });
 
   if (window.matchMedia("(max-width: 900px)").matches) {
@@ -249,7 +216,7 @@ function selectEntry(entry, { pan = true } = {}) {
   openInspector(entry, latlng);
 }
 
-function render() {
+function render({ emptyMessage = "No matching memories on the map." } = {}) {
   const filtered = getFilteredEntries();
   markersLayer.clearLayers();
   markerById.clear();
@@ -270,7 +237,7 @@ function render() {
 
     const icon = L.divIcon({
       className: "",
-      html: `<div class="waypoint-pin${entry.id === activeId ? " is-active" : ""}"></div>`,
+      html: `<div class="waypoint-pin${String(entry.id) === String(activeId) ? " is-active" : ""}"></div>`,
       iconSize: [18, 18],
       iconAnchor: [9, 9],
     });
@@ -291,7 +258,7 @@ function render() {
 
   if (pinListEl) {
     if (!filtered.length) {
-      pinListEl.innerHTML = `<li class="pin-empty">No matching memories on the map.</li>`;
+      pinListEl.innerHTML = `<li class="pin-empty">${emptyMessage}</li>`;
     } else {
       pinListEl.innerHTML = filtered
         .map((entry) => {
@@ -304,7 +271,7 @@ function render() {
             .join(" · ");
           return `
             <li>
-              <button type="button" class="pin-item${entry.id === activeId ? " is-active" : ""}" data-id="${entry.id}">
+              <button type="button" class="pin-item${String(entry.id) === String(activeId) ? " is-active" : ""}" data-id="${entry.id}">
                 <img class="pin-thumb" src="${thumb}" alt="" loading="lazy" />
                 <div style="min-width:0">
                   <h2 class="pin-title">${entry.title || "Untitled"}</h2>
@@ -335,7 +302,7 @@ function render() {
 pinListEl?.addEventListener("click", (event) => {
   const btn = event.target.closest(".pin-item");
   if (!btn) return;
-  const entry = entries.find((e) => e.id === btn.dataset.id);
+  const entry = entries.find((e) => String(e.id) === String(btn.dataset.id));
   if (entry) selectEntry(entry, { pan: true });
 });
 
@@ -377,4 +344,26 @@ inspectorClose?.addEventListener("click", () => {
   render();
 });
 
-render();
+async function initMap() {
+  const cached = readCachedEntries();
+  if (cached.length) {
+    entries = cached;
+    populateCountryFilter();
+    render();
+  } else {
+    render({ emptyMessage: "Loading memories..." });
+  }
+
+  const remote = await listEntries();
+  if (Array.isArray(remote)) {
+    entries = remote;
+    populateCountryFilter();
+    render({
+      emptyMessage: remote.length
+        ? "No matching memories on the map."
+        : "No memories pinned yet. Add one to see it here.",
+    });
+  }
+}
+
+initMap();
