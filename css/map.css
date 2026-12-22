@@ -9,6 +9,17 @@
   font-size: 0.84rem;
 }
 
+.mobile-drawer {
+  position: fixed;
+  top: var(--header-height, 68px);
+  left: 0;
+  right: 0;
+  z-index: 1150;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
 .map-workspace {
   display: grid;
   grid-template-columns: 384px minmax(0, 1fr);
