@@ -12,6 +12,24 @@ const COUNTRY_CENTROIDS = {
   Spain: [40.4168, -3.7038],
 };
 
+const FALLBACK_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+
+const BASE_LAYERS = {
+  streets: {
+    label: "Map",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
+    darkFilter:
+      "invert(0.92) hue-rotate(180deg) saturate(0.85) brightness(0.95)",
+  },
+  satellite: {
+    label: "Satellite",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri",
+    darkFilter: "brightness(0.88) contrast(1.05)",
+  },
+};
+
 function parseCoords(entry) {
   if (typeof entry.coords === "string" && entry.coords.includes(",")) {
     const [latRaw, lngRaw] = entry.coords.split(",");
@@ -26,44 +44,140 @@ function parseCoords(entry) {
 }
 
 const themeBtn = document.getElementById("theme-toggle");
-const EN_TILES =
-  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
-const FALLBACK_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const LIGHT_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const DARK_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const layerPicker = document.querySelector(".map-layer-picker");
+const gmapsLocateBtn = document.getElementById("gmaps-locate-btn");
 
 let map;
-let tileLayer;
+let tileLayer = null;
+let labelsLayer = null;
+let currentBaseKey = "streets";
 const markersLayer = L.layerGroup();
 const markerById = new Map();
 let userLocationMarker = null;
 let userAccuracyCircle = null;
 
-function applyTileTheme(theme) {
+function syncLayerFilter(theme = getSavedTheme()) {
+  const spec = BASE_LAYERS[currentBaseKey] || BASE_LAYERS.streets;
+  const pane = map?.getPane("tilePane");
+  if (!pane) return;
+  pane.style.setProperty(
+    "--map-tile-filter",
+    theme === "dark" ? spec.darkFilter : "none",
+  );
+}
+
+function setMapLayer(key, theme = getSavedTheme()) {
   if (!map) return;
-  if (!tileLayer) {
-    tileLayer = L.tileLayer(EN_TILES, {
-      attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
-      maxZoom: 19,
-    });
+  const spec = BASE_LAYERS[key] || BASE_LAYERS.streets;
+  currentBaseKey = key in BASE_LAYERS ? key : "streets";
+
+  if (tileLayer) map.removeLayer(tileLayer);
+  tileLayer = L.tileLayer(spec.url, {
+    attribution: spec.attribution,
+    maxZoom: 19,
+  });
+
+  if (currentBaseKey === "streets") {
     tileLayer.on("tileerror", () => {
       if (tileLayer && tileLayer._url !== FALLBACK_TILES) {
         tileLayer.setUrl(FALLBACK_TILES);
       }
     });
-    tileLayer.addTo(map);
   }
-  const pane = map.getPane("tilePane");
-  if (pane) {
-    pane.style.filter =
-      theme === "dark"
-        ? "invert(0.92) hue-rotate(180deg) saturate(0.85) brightness(0.95)"
-        : "";
+  tileLayer.addTo(map);
+
+  if (labelsLayer) {
+    map.removeLayer(labelsLayer);
+    labelsLayer = null;
   }
+
+  if (currentBaseKey === "satellite") {
+    labelsLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+      { maxZoom: 19, pane: "overlayPane" },
+    ).addTo(map);
+  }
+
+  syncLayerFilter(theme);
+
+  layerPicker?.querySelectorAll("[data-layer]").forEach((btn) => {
+    const active = btn.dataset.layer === currentBaseKey;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
 }
 
-const gmapsLocateBtn = document.getElementById("gmaps-locate-btn");
+layerPicker?.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-layer]");
+  if (!btn) return;
+  setMapLayer(btn.dataset.layer, getSavedTheme());
+});
 
+// Theme
+const initialTheme = getSavedTheme();
+applyTheme(initialTheme, { animate: false, buttonEl: themeBtn });
+
+themeBtn?.addEventListener("click", () => {
+  const next = toggleTheme(themeBtn);
+  syncLayerFilter(next);
+  showNotice(next === "dark" ? "Dark map enabled" : "Light map enabled");
+});
+
+// Mobile drawer
+const menuBtn = document.getElementById("menu-toggle");
+const mobileDrawer = document.getElementById("mobile-drawer");
+menuBtn?.addEventListener("click", () => {
+  const open = menuBtn.getAttribute("aria-expanded") !== "true";
+  menuBtn.setAttribute("aria-expanded", String(open));
+  if (mobileDrawer) mobileDrawer.hidden = !open;
+});
+
+// Desktop rail collapse & reopen
+const workspace = document.querySelector(".map-workspace");
+const railToggleBtn = document.getElementById("rail-toggle-btn");
+const railReopenBtn = document.getElementById("rail-reopen-btn");
+
+function setRailCollapsed(collapsed) {
+  workspace?.classList.toggle("is-rail-collapsed", collapsed);
+  railToggleBtn?.setAttribute("aria-expanded", String(!collapsed));
+  window.setTimeout(() => map?.invalidateSize(), 240);
+}
+
+railToggleBtn?.addEventListener("click", () => {
+  const isCollapsed = workspace?.classList.contains("is-rail-collapsed");
+  setRailCollapsed(!isCollapsed);
+});
+
+railReopenBtn?.addEventListener("click", () => {
+  setRailCollapsed(false);
+});
+
+// Mobile bottom-sheet toggle
+const mapRail = document.getElementById("map-rail");
+const sheetHandle = document.getElementById("sheet-handle");
+const mobilePlacesBtn = document.getElementById("mobile-places-btn");
+
+function setSheetOpen(open) {
+  mapRail?.classList.toggle("is-sheet-open", open);
+  mobilePlacesBtn?.setAttribute("aria-expanded", String(open));
+}
+
+sheetHandle?.addEventListener("click", () => {
+  const open = !mapRail?.classList.contains("is-sheet-open");
+  setSheetOpen(open);
+});
+
+mobilePlacesBtn?.addEventListener("click", () => {
+  const open = !mapRail?.classList.contains("is-sheet-open");
+  setSheetOpen(open);
+});
+
+// Map init
+map = L.map("leaflet-map", { zoomControl: true }).setView([28, 18], 2.4);
+setMapLayer("streets", initialTheme);
+markersLayer.addTo(map);
+
+// Geolocation (Google Maps-style)
 function centerOnCurrentLocation(sourceBtn) {
   if (!navigator.geolocation) {
     showNotice("Geolocation isn't supported here.");
@@ -135,69 +249,6 @@ gmapsLocateBtn?.addEventListener("click", () =>
 document.getElementById("locate-me-btn")?.addEventListener("click", (e) => {
   centerOnCurrentLocation(e.currentTarget);
 });
-
-const initialTheme = getSavedTheme();
-applyTheme(initialTheme, { animate: false, buttonEl: themeBtn });
-
-themeBtn?.addEventListener("click", () => {
-  const next = toggleTheme(themeBtn);
-  applyTileTheme(next);
-  showNotice(next === "dark" ? "Dark map enabled" : "Light map enabled");
-});
-
-// Mobile drawer
-const menuBtn = document.getElementById("menu-toggle");
-const mobileDrawer = document.getElementById("mobile-drawer");
-menuBtn?.addEventListener("click", () => {
-  const open = menuBtn.getAttribute("aria-expanded") !== "true";
-  menuBtn.setAttribute("aria-expanded", String(open));
-  if (mobileDrawer) mobileDrawer.hidden = !open;
-});
-
-// Desktop rail collapse & reopen
-const workspace = document.querySelector(".map-workspace");
-const railToggleBtn = document.getElementById("rail-toggle-btn");
-const railReopenBtn = document.getElementById("rail-reopen-btn");
-
-function setRailCollapsed(collapsed) {
-  workspace?.classList.toggle("is-rail-collapsed", collapsed);
-  railToggleBtn?.setAttribute("aria-expanded", String(!collapsed));
-  window.setTimeout(() => map?.invalidateSize(), 240);
-}
-
-railToggleBtn?.addEventListener("click", () => {
-  const isCollapsed = workspace?.classList.contains("is-rail-collapsed");
-  setRailCollapsed(!isCollapsed);
-});
-
-railReopenBtn?.addEventListener("click", () => {
-  setRailCollapsed(false);
-});
-
-// Mobile bottom-sheet toggle
-const mapRail = document.getElementById("map-rail");
-const sheetHandle = document.getElementById("sheet-handle");
-const mobilePlacesBtn = document.getElementById("mobile-places-btn");
-
-function setSheetOpen(open) {
-  mapRail?.classList.toggle("is-sheet-open", open);
-  mobilePlacesBtn?.setAttribute("aria-expanded", String(open));
-}
-
-sheetHandle?.addEventListener("click", () => {
-  const open = !mapRail?.classList.contains("is-sheet-open");
-  setSheetOpen(open);
-});
-
-mobilePlacesBtn?.addEventListener("click", () => {
-  const open = !mapRail?.classList.contains("is-sheet-open");
-  setSheetOpen(open);
-});
-
-// Map init
-map = L.map("leaflet-map", { zoomControl: true }).setView([28, 18], 2.4);
-applyTileTheme(initialTheme);
-markersLayer.addTo(map);
 
 // State & DOM
 let entries = [];
@@ -407,22 +458,6 @@ document.getElementById("fit-pins-btn")?.addEventListener("click", () => {
     map.fitBounds(latlngs, { padding: [48, 48], maxZoom: 10 });
 });
 
-document.getElementById("locate-me-btn")?.addEventListener("click", () => {
-  if (!navigator.geolocation) {
-    showNotice("Geolocation isn't supported here.");
-    return;
-  }
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      map.flyTo([pos.coords.latitude, pos.coords.longitude], 11, {
-        duration: 0.7,
-      });
-      showNotice("Centered on your location.");
-    },
-    () => showNotice("Couldn't access your current location."),
-  );
-});
-
 inspectorClose?.addEventListener("click", () => {
   if (inspectorEl) inspectorEl.hidden = true;
   activeId = null;
@@ -449,6 +484,7 @@ async function initMap() {
         : "No memories pinned yet. Add one to see it here.",
     });
   }
+  map.invalidateSize();
 }
 
 initMap();

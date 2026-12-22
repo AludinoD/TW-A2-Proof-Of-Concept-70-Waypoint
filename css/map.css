@@ -344,13 +344,15 @@ body:has(.map-workspace) {
 }
 
 .map-workspace.is-rail-collapsed .leaflet-top.leaflet-left {
-  top: 3.55rem;
+  top: 6.65rem;
 }
 
 .map-workspace.is-rail-collapsed .rail-reopen-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  top: 3.65rem;
+  left: 1rem;
 }
 
 .mobile-places-btn {
@@ -471,6 +473,48 @@ body:has(.map-workspace) {
   background: var(--bg-surface);
 }
 
+/* Layer switcher */
+.map-layer-picker {
+  position: absolute;
+  left: 1rem;
+  top: 0.85rem;
+  z-index: 500;
+  display: inline-flex;
+  padding: 0.2rem;
+  gap: 0.15rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+.map-layer-picker .btn {
+  min-height: 32px;
+  padding: 0.25rem 0.72rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.map-layer-picker .btn.is-active {
+  background: var(--accent-primary);
+  color: #ffffff;
+}
+
+.map-stage .leaflet-top.leaflet-left {
+  top: 3.65rem;
+}
+
+.map-workspace.is-rail-collapsed .leaflet-top.leaflet-left {
+  top: 6.15rem;
+}
+
+.leaflet-tile-pane {
+  filter: var(--map-tile-filter, none);
+}
+
 /* Mobile bottom-sheet atlas */
 @media (max-width: 900px) {
   .mobile-drawer {
@@ -588,6 +632,15 @@ body:has(.map-workspace) {
 
   .pin-inspector img {
     min-height: 120px;
+  }
+  .map-layer-picker {
+    left: 0.75rem;
+    top: 0.85rem;
+  }
+
+  .map-stage .leaflet-top.leaflet-left,
+  .map-workspace.is-rail-collapsed .leaflet-top.leaflet-left {
+    top: 3.45rem;
   }
 }
 
