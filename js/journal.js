@@ -285,8 +285,7 @@ function renderEntries() {
       const title = escapeHtml(entry.title || "Untitled memory");
 
       return `
-        <article class="entry-card" data-id="${escapeHtml(entry.id)}">
-          <a class="entry-card-link" href="${href}" aria-label="Open ${title}"></a>
+        <article class="entry-card" data-id="${escapeHtml(entry.id)}" data-href="${href}">
           <div class="entry-media">
             ${photo ? `<img src="${escapeHtml(photo)}" alt="${escapeHtml(entry.alt || entry.title || "Memory photo")}" loading="lazy" />` : ""}
             ${entry.category ? `<span class="entry-tag">${escapeHtml(entry.category)}</span>` : ""}
@@ -326,38 +325,50 @@ sortSelect?.addEventListener("change", renderEntries);
 resetBtn?.addEventListener("click", resetFilters);
 emptyResetBtn?.addEventListener("click", resetFilters);
 
-// Card Edit / Delete delegation
 gridEl?.addEventListener("click", async (e) => {
   const btn = e.target.closest("button[data-action]");
-  if (!btn) return;
-  const { action, id } = btn.dataset;
-  const target = entries.find((item) => String(item.id) === String(id));
-  if (!target) return;
+  if (btn) {
+    e.preventDefault();
+    e.stopPropagation();
 
-  if (action === "delete") {
-    btn.disabled = true;
-    try {
-      await deleteEntry(id);
-      entries = entries.filter((item) => String(item.id) !== String(id));
-      populateDynamicFilters();
-      renderEntries();
-      showNotice("Memory deleted");
-    } catch {
-      btn.disabled = false;
-      showNotice("Couldn't delete memory from database.");
+    const { action, id } = btn.dataset;
+    const target = entries.find((item) => String(item.id) === String(id));
+    if (!target) return;
+
+    if (action === "delete") {
+      btn.disabled = true;
+      try {
+        await deleteEntry(id);
+        entries = entries.filter((item) => String(item.id) !== String(id));
+        populateDynamicFilters();
+        renderEntries();
+        showNotice("Memory deleted");
+      } catch {
+        btn.disabled = false;
+        showNotice("Couldn't delete memory from database.");
+      }
+      return;
+    }
+
+    if (action === "edit" && editDialog) {
+      editIdInput.value = target.id;
+      editTitleInput.value = target.title || "";
+      editLocationInput.value = [target.location, target.country]
+        .filter(Boolean)
+        .join(", ");
+      editExcerptInput.value = target.excerpt || "";
+      editDialog.showModal();
     }
     return;
   }
 
-  if (action === "edit" && editDialog) {
-    editIdInput.value = target.id;
-    editTitleInput.value = target.title || "";
-    editLocationInput.value = [target.location, target.country]
-      .filter(Boolean)
-      .join(", ");
-    editExcerptInput.value = target.excerpt || "";
-    editDialog.showModal();
-  }
+  if (e.target.closest("a")) return;
+  if (window.getSelection()?.toString()) return;
+
+  const card = e.target.closest(".entry-card[data-href]");
+  if (!card) return;
+
+  window.location.href = card.dataset.href;
 });
 
 cancelEditBtn?.addEventListener("click", () => editDialog?.close());
