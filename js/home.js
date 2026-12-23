@@ -95,7 +95,7 @@ menuBtn?.addEventListener("click", () => {
 const settings = loadSettings();
 const welcomeEl = document.getElementById("welcome-heading");
 if (welcomeEl && settings.travelerName) {
-  welcomeEl.textContent = `Welcome back, ${settings.travelerName}`;
+  welcomeEl.innerHTML = `Welcome back, <em>${escapeHtml(settings.travelerName)}.</em>`;
 }
 
 const syncBtn = document.getElementById("sync-status-btn");

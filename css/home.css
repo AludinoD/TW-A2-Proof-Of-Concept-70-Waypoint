@@ -65,6 +65,11 @@
   gap: 0.75rem;
 }
 
+.dash-title em {
+  font-style: italic;
+  color: var(--accent-primary);
+}
+
 .sync-pill {
   display: inline-flex;
   align-items: center;

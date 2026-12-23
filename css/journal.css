@@ -28,6 +28,11 @@
   margin: 0;
 }
 
+.journal-title em {
+  font-style: italic;
+  color: var(--accent-primary);
+}
+
 .journal-subtitle {
   margin: 0.4rem 0 0;
   color: var(--text-secondary);
