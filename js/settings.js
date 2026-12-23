@@ -90,6 +90,64 @@ navLinks.forEach((link) => {
   });
 });
 
+const sections = Array.from(navLinks)
+  .map((link) => {
+    const id =
+      link.dataset.section || link.getAttribute("href")?.replace(/^#/, "");
+    const el = id ? document.getElementById(id) : null;
+    return el ? { id, el, link } : null;
+  })
+  .filter(Boolean);
+
+function setActiveSection(id) {
+  navLinks.forEach((link) => {
+    const targetId =
+      link.dataset.section || link.getAttribute("href")?.replace(/^#/, "");
+    const active = targetId === id;
+    link.classList.toggle("is-active", active);
+    if (active) {
+      link.setAttribute("aria-current", "true");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  });
+}
+
+if (sections.length && "IntersectionObserver" in window) {
+  const visible = new Map();
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        visible.set(entry.target.id, entry);
+      });
+
+      const intersecting = sections
+        .map((s) => visible.get(s.id))
+        .filter((e) => e && e.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+
+      if (intersecting.length) {
+        setActiveSection(intersecting[0].target.id);
+        return;
+      }
+
+      const nearBottom =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 48;
+      if (nearBottom) {
+        setActiveSection(sections[sections.length - 1].id);
+      }
+    },
+    {
+      rootMargin: "-18% 0px -65% 0px",
+      threshold: [0, 0.1],
+    },
+  );
+
+  sections.forEach(({ el }) => observer.observe(el));
+}
+
 // DOM bindings
 const nameInput = document.getElementById("setting-name");
 const emailInput = document.getElementById("setting-email");
