@@ -1,10 +1,18 @@
 import { applyTheme, getSavedTheme, toggleTheme, showNotice } from "./ui.js";
+import {
+  listEntries,
+  deleteEntry,
+  readCachedEntries,
+  writeCachedEntries,
+} from "./api.js";
 
 const SETTINGS_KEY = "waypoint_settings_v1";
 const ENTRIES_KEY = "waypoint_journal_entries_v1";
+const MAX_AVATAR_BYTES = 1_200_000;
 
 const DEFAULT_SETTINGS = {
   fullName: "John Doe",
+  travelerName: "John Doe",
   email: "John.Doe@example.com",
   bio: "",
   avatarDataUrl: "",
@@ -20,17 +28,28 @@ function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
     if (saved && typeof saved === "object") {
-      return { ...DEFAULT_SETTINGS, ...saved };
+      const merged = { ...DEFAULT_SETTINGS, ...saved };
+      if (!merged.travelerName && merged.fullName) {
+        merged.travelerName = merged.fullName;
+      }
+      return merged;
     }
   } catch {}
   return { ...DEFAULT_SETTINGS, theme: getSavedTheme() };
 }
 
 function saveSettingsObj(obj) {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(obj));
+  const normalized = {
+    ...obj,
+    travelerName: (obj.fullName || obj.travelerName || "").trim(),
+  };
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(normalized));
+  return normalized;
 }
 
 function loadEntries() {
+  const cached = readCachedEntries();
+  if (Array.isArray(cached) && cached.length) return cached;
   try {
     const raw = JSON.parse(localStorage.getItem(ENTRIES_KEY) || "[]");
     return Array.isArray(raw) ? raw : [];
@@ -47,6 +66,9 @@ themeBtn?.addEventListener("click", () => {
   const next = toggleTheme(themeBtn);
   const themeSelect = document.getElementById("setting-theme");
   if (themeSelect) themeSelect.value = next;
+  const settings = loadSettings();
+  settings.theme = next;
+  saveSettingsObj(settings);
   showNotice(next === "dark" ? "Dark theme enabled" : "Light theme enabled");
 });
 
@@ -84,13 +106,14 @@ const themeSelect = document.getElementById("setting-theme");
 const precisionSelect = document.getElementById("setting-precision");
 
 function renderAvatar(settings) {
-  if (avatarName) avatarName.textContent = settings.fullName || "Traveller";
+  const displayName = settings.fullName || settings.travelerName || "Traveller";
+  if (avatarName) avatarName.textContent = displayName;
   if (avatarSince) avatarSince.textContent = settings.joinedLabel;
   if (!avatarCircle) return;
   if (settings.avatarDataUrl) {
-    avatarCircle.innerHTML = `<img src="${settings.avatarDataUrl}" alt="${settings.fullName || "Profile photo"}" />`;
+    avatarCircle.innerHTML = `<img src="${settings.avatarDataUrl}" alt="${displayName}" />`;
   } else {
-    const initial = (settings.fullName || "A").trim().charAt(0).toUpperCase();
+    const initial = displayName.trim().charAt(0).toUpperCase() || "T";
     avatarCircle.textContent = initial;
   }
 }
@@ -111,13 +134,22 @@ function hydrate() {
 avatarInput?.addEventListener("change", () => {
   const file = avatarInput.files?.[0];
   if (!file) return;
+  if (file.size > MAX_AVATAR_BYTES) {
+    showNotice("Profile photo is too large (max ~1.2 MB).");
+    avatarInput.value = "";
+    return;
+  }
   const reader = new FileReader();
   reader.onload = () => {
-    const settings = loadSettings();
-    settings.avatarDataUrl = String(reader.result || "");
-    saveSettingsObj(settings);
-    renderAvatar(settings);
-    showNotice("Profile photo updated.");
+    try {
+      const settings = loadSettings();
+      settings.avatarDataUrl = String(reader.result || "");
+      const saved = saveSettingsObj(settings);
+      renderAvatar(saved);
+      showNotice("Profile photo updated.");
+    } catch {
+      showNotice("Couldn't save profile photo to storage.");
+    }
   };
   reader.readAsDataURL(file);
 });
@@ -125,11 +157,12 @@ avatarInput?.addEventListener("change", () => {
 document.getElementById("profile-form")?.addEventListener("submit", (event) => {
   event.preventDefault();
   const settings = loadSettings();
-  settings.fullName = nameInput?.value.trim() || "Alex Morgan";
+  settings.fullName = nameInput?.value.trim() || DEFAULT_SETTINGS.fullName;
+  settings.travelerName = settings.fullName;
   settings.email = emailInput?.value.trim() || "";
   settings.bio = bioInput?.value.trim() || "";
-  saveSettingsObj(settings);
-  renderAvatar(settings);
+  const saved = saveSettingsObj(settings);
+  renderAvatar(saved);
   showNotice("Personal information saved.");
 });
 
@@ -147,8 +180,8 @@ document
     settings.dateFormat = dateFormatSelect?.value || "iso";
     settings.theme = themeSelect?.value || "light";
     settings.precision = precisionSelect?.value || "2";
-    saveSettingsObj(settings);
-    applyTheme(settings.theme, { animate: true, buttonEl: themeBtn });
+    const saved = saveSettingsObj(settings);
+    applyTheme(saved.theme, { animate: true, buttonEl: themeBtn });
     showNotice("Preferences saved.");
   });
 
@@ -173,23 +206,31 @@ document
   });
 
 // Export JSON
-document.getElementById("export-json-btn")?.addEventListener("click", () => {
-  const payload = {
-    exportedAt: new Date().toISOString(),
-    settings: loadSettings(),
-    entries: loadEntries(),
-  };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], {
-    type: "application/json",
+document
+  .getElementById("export-json-btn")
+  ?.addEventListener("click", async () => {
+    let entries = loadEntries();
+    try {
+      const remote = await listEntries();
+      if (Array.isArray(remote)) entries = remote;
+    } catch {}
+
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      settings: loadSettings(),
+      entries,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `waypoint-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showNotice("Journal backup exported.");
   });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `waypoint-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-  showNotice("Journal backup exported.");
-});
 
 // Import JSON
 document
@@ -200,13 +241,14 @@ document
     try {
       const parsed = JSON.parse(await file.text());
       if (Array.isArray(parsed.entries)) {
+        writeCachedEntries(parsed.entries);
         localStorage.setItem(ENTRIES_KEY, JSON.stringify(parsed.entries));
       }
       if (parsed.settings && typeof parsed.settings === "object") {
         saveSettingsObj({ ...DEFAULT_SETTINGS, ...parsed.settings });
         hydrate();
       }
-      showNotice("Journal backup imported.");
+      showNotice("Journal backup imported into cache.");
     } catch {
       showNotice("Invalid JSON backup file.");
     } finally {
@@ -218,14 +260,14 @@ document
 const deleteBtn = document.getElementById("delete-journal-btn");
 let confirmResetTimer = null;
 
-deleteBtn?.addEventListener("click", () => {
+deleteBtn?.addEventListener("click", async () => {
   const armed = deleteBtn.dataset.armed === "true";
 
   if (!armed) {
     deleteBtn.dataset.armed = "true";
     deleteBtn.textContent = "Confirm delete";
     deleteBtn.classList.add("is-armed");
-    showNotice("Click again to permanently delete local memories.");
+    showNotice("Click again to permanently delete memories.");
 
     window.clearTimeout(confirmResetTimer);
     confirmResetTimer = window.setTimeout(() => {
@@ -238,11 +280,34 @@ deleteBtn?.addEventListener("click", () => {
 
   window.clearTimeout(confirmResetTimer);
   deleteBtn.dataset.armed = "false";
-  deleteBtn.textContent = "Delete data";
+  deleteBtn.textContent = "Deleting...";
+  deleteBtn.disabled = true;
   deleteBtn.classList.remove("is-armed");
 
+  const existing = loadEntries();
+  writeCachedEntries([]);
   localStorage.removeItem(ENTRIES_KEY);
-  showNotice("All local journal memories deleted.");
+
+  let remoteFailed = 0;
+  for (const entry of existing) {
+    if (!entry?.id) continue;
+    try {
+      await deleteEntry(entry.id);
+    } catch {
+      remoteFailed += 1;
+    }
+  }
+
+  deleteBtn.textContent = "Delete data";
+  deleteBtn.disabled = false;
+
+  if (remoteFailed) {
+    showNotice(
+      `Cleared local cache (${remoteFailed} database item${remoteFailed === 1 ? "" : "s"} couldn't be removed).`,
+    );
+  } else {
+    showNotice("All journal memories deleted.");
+  }
 });
 
 hydrate();
