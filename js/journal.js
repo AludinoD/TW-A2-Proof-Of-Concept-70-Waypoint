@@ -275,22 +275,25 @@ function renderEntries() {
 
   gridEl.innerHTML = filtered
     .map((entry) => {
-      const href = `memory.html?id=${encodeURIComponent(entry.id || "")}`;
+      const id = encodeURIComponent(entry.id || "");
+      const href = `memory.html?id=${id}`;
       const photo = entry.photo || entry.photos?.[0] || "";
       const dateText = formatDate(entry.date, settings.dateFormat);
       const placeText = [entry.location, entry.country]
         .filter(Boolean)
         .join(", ");
+      const title = escapeHtml(entry.title || "Untitled memory");
 
       return `
         <article class="entry-card" data-id="${escapeHtml(entry.id)}">
+          <a class="entry-card-link" href="${href}" aria-label="Open ${title}"></a>
           <div class="entry-media">
             ${photo ? `<img src="${escapeHtml(photo)}" alt="${escapeHtml(entry.alt || entry.title || "Memory photo")}" loading="lazy" />` : ""}
             ${entry.category ? `<span class="entry-tag">${escapeHtml(entry.category)}</span>` : ""}
           </div>
           <div class="entry-body">
             <p class="entry-meta">${escapeHtml([placeText, dateText].filter(Boolean).join(" · "))}</p>
-            <h2 class="entry-title">${escapeHtml(entry.title || "Untitled memory")}</h2>
+            <h2 class="entry-title">${title}</h2>
             ${entry.excerpt ? `<p class="entry-excerpt">${escapeHtml(entry.excerpt)}</p>` : ""}
             <div class="entry-actions">
               <a class="entry-open" href="${href}">Open memory →</a>

@@ -159,6 +159,8 @@
 }
 
 .entry-card {
+  position: relative;
+  cursor: pointer;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -180,8 +182,21 @@
   );
 }
 
+.entry-card-link {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.entry-card-link:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+
 .entry-media {
   position: relative;
+  z-index: 0;
   aspect-ratio: 16 / 10;
   overflow: hidden;
   background: var(--bg-subtle);
@@ -208,6 +223,8 @@
 }
 
 .entry-body {
+  position: relative;
+  z-index: 0;
   padding: 1.15rem 1.25rem 1.25rem;
   display: flex;
   flex-direction: column;
@@ -236,6 +253,8 @@
 }
 
 .entry-actions {
+  position: relative;
+  z-index: 2;
   margin-top: 0.85rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--border-subtle);
@@ -243,6 +262,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+}
+
+.entry-actions,
+.entry-open,
+.entry-tools,
+.tool-btn {
+  position: relative;
+  z-index: 2;
 }
 
 .entry-open {
