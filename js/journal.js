@@ -51,7 +51,16 @@ function normalizeEntry(entry) {
   const excerpt =
     entry.excerpt || entry.summary || entry.journalBody || entry.body || "";
   const journalBody = entry.journalBody || entry.body || "";
-  const photo = entry.photo || entry.photos?.[0] || entry.image || "";
+  const photos = [
+    ...new Set(
+      [
+        entry.photo,
+        entry.image,
+        ...(Array.isArray(entry.photos) ? entry.photos : []),
+      ].filter((src) => typeof src === "string" && src.trim()),
+    ),
+  ];
+  const photo = photos[0] || "";
   const tags = normalizeTags(entry);
 
   if (!title && !location && !country && !excerpt && !photo && !tags.length) {
@@ -68,6 +77,7 @@ function normalizeEntry(entry) {
     journalBody,
     tags,
     category: entry.category || tags[0] || "",
+    photos,
     photo,
   };
 }
@@ -303,24 +313,60 @@ function renderEntries() {
     .map((entry) => {
       const id = encodeURIComponent(entry.id || "");
       const href = `memory.html?id=${id}`;
-      const photo = entry.photo || entry.photos?.[0] || "";
+      const photos = [
+        ...new Set(
+          [
+            entry.photo,
+            ...(Array.isArray(entry.photos) ? entry.photos : []),
+          ].filter((src) => typeof src === "string" && src.trim()),
+        ),
+      ];
+      const coverPhoto = photos[0] || "";
+      const thumbsHtml =
+        photos.length > 1
+          ? `<div class="entry-thumbs" aria-label="Uploaded photos">${photos
+              .map(
+                (src, idx) => `
+                  <button
+                    type="button"
+                    class="entry-thumb-btn${idx === 0 ? " is-active" : ""}"
+                    data-thumb-src="${escapeHtml(src)}"
+                    aria-label="Preview photo ${idx + 1}">
+                    <img src="${escapeHtml(src)}" alt="Photo ${idx + 1}" loading="lazy" />
+                  </button>
+                `,
+              )
+              .join("")}</div>`
+          : "";
+
       const dateText = formatDate(entry.date, settings.dateFormat);
       const placeText = [entry.location, entry.country]
         .filter(Boolean)
         .join(", ");
       const title = escapeHtml(entry.title || "Untitled memory");
-      const primaryTag = entry.tags?.[0] || entry.category || "";
+      const tagsList =
+        Array.isArray(entry.tags) && entry.tags.length
+          ? entry.tags
+          : entry.category
+            ? [entry.category]
+            : [];
+      const tagsRowHtml = tagsList.length
+        ? `<div class="entry-tags" aria-label="Tags">${tagsList
+            .map((tag) => `<span class="entry-tag">${escapeHtml(tag)}</span>`)
+            .join("")}</div>`
+        : "";
 
       return `
         <article class="entry-card" data-id="${escapeHtml(entry.id)}" data-href="${href}">
           <div class="entry-media">
-            ${photo ? `<img src="${escapeHtml(photo)}" alt="${escapeHtml(entry.alt || entry.title || "Memory photo")}" loading="lazy" />` : ""}
-            ${primaryTag ? `<span class="entry-tag">${escapeHtml(primaryTag)}</span>` : ""}
+            ${coverPhoto ? `<img src="${escapeHtml(coverPhoto)}" alt="${escapeHtml(entry.alt || entry.title || "Memory photo")}" loading="lazy" />` : ""}
           </div>
+          ${thumbsHtml}
           <div class="entry-body">
             <p class="entry-meta">${escapeHtml([placeText, dateText].filter(Boolean).join(" · "))}</p>
             <h2 class="entry-title">${title}</h2>
             ${entry.excerpt ? `<p class="entry-excerpt">${escapeHtml(entry.excerpt)}</p>` : ""}
+            ${tagsRowHtml}
             <div class="entry-actions">
               <a class="entry-open" href="${href}">Open memory →</a>
               <div class="entry-tools">
@@ -351,6 +397,21 @@ resetBtn?.addEventListener("click", resetFilters);
 emptyResetBtn?.addEventListener("click", resetFilters);
 
 gridEl?.addEventListener("click", async (e) => {
+  const thumbBtn = e.target.closest(".entry-thumb-btn");
+  if (thumbBtn) {
+    e.preventDefault();
+    e.stopPropagation();
+    const card = thumbBtn.closest(".entry-card");
+    const img = card?.querySelector(".entry-media img");
+    if (img && thumbBtn.dataset.thumbSrc) {
+      img.src = thumbBtn.dataset.thumbSrc;
+    }
+    card
+      ?.querySelectorAll(".entry-thumb-btn")
+      .forEach((b) => b.classList.toggle("is-active", b === thumbBtn));
+    return;
+  }
+
   const btn = e.target.closest("button[data-action]");
   if (btn) {
     e.preventDefault();
@@ -424,7 +485,11 @@ editForm?.addEventListener("submit", async (e) => {
 
   try {
     const saved = await updateEntry(id, patch);
-    const merged = normalizeEntry(saved || { ...existing, ...patch });
+    const merged = normalizeEntry({
+      ...existing,
+      ...(saved && typeof saved === "object" ? saved : {}),
+      ...patch,
+    });
     entries = entries.map((item) =>
       String(item.id) === String(id) ? merged : item,
     );
@@ -439,17 +504,56 @@ editForm?.addEventListener("submit", async (e) => {
   }
 });
 
-async function initJournal() {
-  populateDynamicFilters();
-  renderEntries();
+async function refreshJournal({ useCacheFirst = true } = {}) {
+  if (useCacheFirst) {
+    entries = loadCachedEntries();
+    populateDynamicFilters();
+    renderEntries();
+  }
 
   const remote = await listEntries();
   if (Array.isArray(remote)) {
-    const cleaned = remote.map(normalizeEntry).filter(Boolean);
-    entries = cleaned;
+    const cachedById = new Map(
+      loadCachedEntries().map((item) => [String(item.id ?? item._id), item]),
+    );
+
+    entries = remote
+      .map((item) => {
+        const key = String(item?.id ?? item?._id ?? "");
+        const cached = cachedById.get(key);
+        const hasRemoteTags = Array.isArray(item?.tags);
+
+        const merged = {
+          ...(cached || {}),
+          ...(item || {}),
+          tags: hasRemoteTags ? item.tags : (cached?.tags ?? []),
+          category:
+            item?.category !== undefined
+              ? item.category
+              : (hasRemoteTags ? item.tags[0] : cached?.category) || "",
+        };
+
+        return normalizeEntry(merged);
+      })
+      .filter(Boolean);
+
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    } catch {}
+
     populateDynamicFilters();
     renderEntries();
   }
 }
 
-initJournal();
+window.addEventListener("pageshow", () => {
+  refreshJournal({ useCacheFirst: true });
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    refreshJournal({ useCacheFirst: true });
+  }
+});
+
+refreshJournal({ useCacheFirst: true });

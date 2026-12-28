@@ -89,22 +89,31 @@
           <div id="memory-tags" class="memory-tags" hidden></div>
         </header>
 
-        <figure class="memory-hero-wrap" id="memory-hero-wrap" hidden>
-          <img id="memory-hero-img" src="" alt="" />
-          <button id="zoom-hero-btn" type="button" class="hero-zoom-btn">
-            Inspect photo
-          </button>
-        </figure>
+        <section class="memory-stage" aria-label="Memory photographs">
+          <figure class="memory-hero-wrap" id="memory-hero-wrap" hidden>
+            <img id="memory-hero-img" src="" alt="" />
+            <button
+              id="zoom-hero-btn"
+              type="button"
+              class="hero-zoom-btn"
+              aria-label="Inspect photo in lightbox">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>
+              </svg>
+              <span>Inspect</span>
+            </button>
+          </figure>
 
-        <section
-          id="memory-gallery-section"
-          class="memory-gallery-section"
-          hidden>
-          <div class="memory-gallery-head">
-            <h2 class="memory-section-label">Uploaded photos</h2>
-            <span id="memory-photo-count" class="memory-photo-count"></span>
+          <div
+            id="memory-gallery-section"
+            class="memory-gallery-section"
+            hidden>
+            <div class="memory-gallery-head">
+              <h2 class="memory-section-label">Uploaded photos</h2>
+              <span id="memory-photo-count" class="memory-photo-count"></span>
+            </div>
+            <div id="memory-gallery" class="memory-gallery"></div>
           </div>
-          <div id="memory-gallery" class="memory-gallery"></div>
         </section>
 
         <section class="memory-body-card" aria-label="Journal entry">
@@ -123,7 +132,19 @@
 
     <!-- Full Edit Dialog -->
     <dialog id="memory-edit-dialog" class="memory-dialog">
-      <h2>Edit <em>Memory</em></h2>
+      <div class="dialog-head">
+        <h2>Edit <em>Memory</em></h2>
+        <button
+          id="close-dialog-x-btn"
+          type="button"
+          class="dialog-close-btn"
+          aria-label="Close edit dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18"></path>
+          </svg>
+        </button>
+      </div>
+
       <form id="memory-edit-form" class="memory-edit-form">
         <div class="edit-grid-2">
           <label class="edit-field">
@@ -151,44 +172,49 @@
           </label>
         </div>
 
-        <label class="edit-field">
-          <span>Tags (comma-separated)</span>
-          <input
-            id="edit-tags"
-            type="text"
-            placeholder="e.g. City, Food & Culture, Sunrise" />
-        </label>
+        <div class="edit-field">
+          <span>Tags (press Enter to add)</span>
+          <div class="tag-composer">
+            <div id="edit-tag-chips" class="tag-chips"></div>
+            <input
+              id="edit-tag-input"
+              type="text"
+              placeholder="Type a tag and press Enter..." />
+          </div>
+          <div
+            id="edit-preset-tags"
+            class="preset-tags"
+            aria-label="Preset tags"></div>
+        </div>
 
         <label class="edit-field">
-          <span>Summary (short highlight)</span>
+          <span>Summary (brief highlight for cards)</span>
           <textarea
             id="edit-excerpt"
             rows="2"
-            placeholder="Brief summary shown on cards..."></textarea>
+            placeholder="Short 1–2 sentence summary..."></textarea>
         </label>
 
         <label class="edit-field">
-          <span>Full journal entry</span>
+          <span>Full journal entry (detailed story)</span>
           <textarea
             id="edit-journal-body"
-            rows="7"
-            placeholder="Write the full story, reflections, and details..."></textarea>
+            rows="8"
+            placeholder="Write the full journal entry, reflections, and moments..."></textarea>
         </label>
 
         <div class="edit-field">
           <div class="edit-photos-head">
             <span>Photos</span>
-            <div class="edit-photos-actions">
-              <label class="btn btn-secondary btn-sm">
-                Upload photos
-                <input
-                  id="edit-photo-files"
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  hidden />
-              </label>
-            </div>
+            <label class="btn btn-secondary btn-sm">
+              Upload photos
+              <input
+                id="edit-photo-files"
+                type="file"
+                accept="image/*"
+                multiple
+                hidden />
+            </label>
           </div>
 
           <div class="edit-url-row">
@@ -226,14 +252,21 @@
 
     <!-- Lightbox Dialog -->
     <dialog id="photo-lightbox" class="lightbox-dialog">
-      <button
-        id="close-lightbox-btn"
-        type="button"
-        class="lightbox-close"
-        aria-label="Close photo preview">
-        ×
-      </button>
-      <img id="lightbox-img" src="" alt="" />
+      <div class="lightbox-bar">
+        <span id="lightbox-caption" class="lightbox-caption"></span>
+        <button
+          id="close-lightbox-btn"
+          type="button"
+          class="lightbox-close"
+          aria-label="Close photo preview">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="lightbox-stage">
+        <img id="lightbox-img" src="" alt="" />
+      </div>
     </dialog>
 
     <script type="module" src="../js/memory.js"></script>

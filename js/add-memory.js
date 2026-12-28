@@ -34,11 +34,34 @@ if (dateInput && !dateInput.value) {
   dateInput.value = new Date().toISOString().slice(0, 10);
 }
 
-// Photos + HTML5 Drag and Drop API
+// Photos + HTML5 Drag and Drop API (compressed to stay within storage/API limits)
 let photos = [];
 const dropzone = document.getElementById("dropzone");
 const photoInput = document.getElementById("photo-input");
 const photoTray = document.getElementById("photo-tray");
+
+function fileToCompressedDataUrl(file, maxSide = 1400, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => resolve(String(reader.result || ""));
+      img.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return resolve(String(reader.result || ""));
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 function renderPhotos() {
   if (!photoTray) return;
@@ -63,22 +86,23 @@ function renderPhotos() {
     `<button type="button" class="photo-add-tile" id="tray-add-btn" aria-label="Add more photos">+</button>`;
 }
 
-function addFiles(fileList) {
+async function addFiles(fileList) {
   const files = Array.from(fileList || []).filter((f) =>
     f.type.startsWith("image/"),
   );
   if (!files.length) return;
 
-  files.forEach((file) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        photos.push(reader.result);
+  for (const file of files) {
+    try {
+      const dataUrl = await fileToCompressedDataUrl(file);
+      if (dataUrl) {
+        photos.push(dataUrl);
         renderPhotos();
       }
-    };
-    reader.readAsDataURL(file);
-  });
+    } catch {
+      showNotice(`Couldn't read ${file.name}.`);
+    }
+  }
 }
 
 photoInput?.addEventListener("change", (event) => {
@@ -191,11 +215,18 @@ flipCameraBtn?.addEventListener("click", () => {
 
 capturePhotoBtn?.addEventListener("click", () => {
   if (!cameraVideo || !cameraVideo.videoWidth) return;
+  const maxSide = 1400;
+  const scale = Math.min(
+    1,
+    maxSide / Math.max(cameraVideo.videoWidth, cameraVideo.videoHeight),
+  );
   const canvas = document.createElement("canvas");
-  canvas.width = cameraVideo.videoWidth;
-  canvas.height = cameraVideo.videoHeight;
-  canvas.getContext("2d")?.drawImage(cameraVideo, 0, 0);
-  photos.push(canvas.toDataURL("image/jpeg", 0.85));
+  canvas.width = Math.max(1, Math.round(cameraVideo.videoWidth * scale));
+  canvas.height = Math.max(1, Math.round(cameraVideo.videoHeight * scale));
+  canvas
+    .getContext("2d")
+    ?.drawImage(cameraVideo, 0, 0, canvas.width, canvas.height);
+  photos.push(canvas.toDataURL("image/jpeg", 0.82));
   renderPhotos();
   showNotice("Photo captured.");
 });
@@ -299,6 +330,7 @@ form?.addEventListener("submit", async (event) => {
   const date = dateInput?.value || new Date().toISOString().slice(0, 10);
   const coords = coordsInput?.value.trim() || "";
   const category = tags[0] || "Journal";
+  const uploadedPhotos = [...photos];
 
   const entry = {
     id: `mem-${Date.now()}`,
@@ -311,9 +343,9 @@ form?.addEventListener("submit", async (event) => {
     coords,
     excerpt: notes || journalBody.slice(0, 140) || "Saved without notes.",
     journalBody,
-    photos,
+    photos: uploadedPhotos,
     photo:
-      photos[0] ||
+      uploadedPhotos[0] ||
       "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1000&q=80",
     alt: title,
   };

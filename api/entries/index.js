@@ -7,6 +7,11 @@ function serialize(doc) {
   return { id: rest.id || String(_id), ...rest };
 }
 
+function normalizeStringArray(value) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.map((v) => String(v || "").trim()).filter(Boolean))];
+}
+
 export default async function handler(req, res) {
   try {
     const db = await getDb();
@@ -28,23 +33,31 @@ export default async function handler(req, res) {
       const title = String(body.title || "").trim();
       if (!title) return res.status(400).json({ error: "Title is required" });
 
+      const tags = normalizeStringArray(body.tags);
+      const photos = normalizeStringArray(body.photos);
+      const photo = String(body.photo || photos[0] || "").trim();
+      const journalBody = String(body.journalBody ?? body.body ?? "").trim();
+
       const entry = {
         id: String(body.id || crypto.randomUUID()),
         title,
         location: String(body.location || "").trim(),
         country: String(body.country || "").trim(),
-        category: String(body.category || "").trim(),
+        category: String(body.category || tags[0] || "Journal").trim(),
+        tags,
         date: String(body.date || new Date().toISOString().slice(0, 10)),
         coords: String(body.coords || "").trim(),
         excerpt: String(body.excerpt || "").trim(),
-        photo: String(body.photo || "").trim(),
+        journalBody,
+        photos: photos.length ? photos : photo ? [photo] : [],
+        photo,
         alt: String(body.alt || title).trim(),
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
 
       await collection.insertOne(entry);
-      return res.status(201).json({ entry });
+      return res.status(201).json({ entry: serialize(entry) });
     }
 
     res.setHeader("Allow", "GET, POST");

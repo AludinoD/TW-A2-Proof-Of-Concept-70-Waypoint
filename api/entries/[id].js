@@ -6,6 +6,11 @@ function serialize(doc) {
   return { id: rest.id || String(_id), ...rest };
 }
 
+function normalizeStringArray(value) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.map((v) => String(v || "").trim()).filter(Boolean))];
+}
+
 export default async function handler(req, res) {
   const { id } = req.query;
   if (!id || typeof id !== "string") {
@@ -21,7 +26,8 @@ export default async function handler(req, res) {
         typeof req.body === "string"
           ? JSON.parse(req.body || "{}")
           : req.body || {};
-      const allowed = [
+
+      const stringFields = [
         "title",
         "location",
         "country",
@@ -29,13 +35,29 @@ export default async function handler(req, res) {
         "date",
         "coords",
         "excerpt",
+        "journalBody",
         "photo",
         "alt",
       ];
+
       const updates = { updatedAt: new Date().toISOString() };
-      for (const key of allowed) {
-        if (key in body && body[key] !== undefined)
+
+      for (const key of stringFields) {
+        if (key in body && body[key] !== undefined) {
           updates[key] = String(body[key]).trim();
+        }
+      }
+
+      if ("tags" in body && body.tags !== undefined) {
+        updates.tags = normalizeStringArray(body.tags);
+      }
+
+      if ("photos" in body && body.photos !== undefined) {
+        const photos = normalizeStringArray(body.photos);
+        updates.photos = photos;
+        if (!("photo" in updates) || !updates.photo) {
+          updates.photo = photos[0] || "";
+        }
       }
 
       const result = await collection.findOneAndUpdate(

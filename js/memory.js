@@ -2,7 +2,9 @@
 import { applyTheme, getSavedTheme, toggleTheme, showNotice } from "./ui.js";
 import { listEntries, updateEntry, deleteEntry } from "./api.js";
 
+const STORAGE_KEY = "waypoint_journal_entries_v1";
 const SETTINGS_KEY = "waypoint_settings_v1";
+const PRESET_TAGS = ["Mountains", "Coast", "City", "Food & Culture"];
 
 const themeBtn = document.getElementById("theme-toggle");
 applyTheme(getSavedTheme(), { animate: false, buttonEl: themeBtn });
@@ -53,8 +55,9 @@ function formatCoords(coords, precision = 4) {
   const parts = String(coords)
     .split(",")
     .map((n) => Number(n.trim()));
-  if (parts.length !== 2 || parts.some((n) => Number.isNaN(n)))
+  if (parts.length !== 2 || parts.some((n) => Number.isNaN(n))) {
     return String(coords);
+  }
   const p = Math.min(Math.max(Number(precision) || 4, 0), 6);
   return `${parts[0].toFixed(p)}, ${parts[1].toFixed(p)}`;
 }
@@ -70,9 +73,12 @@ function getEntryPhotos(entry) {
 
 function getEntryTags(entry) {
   const raw = Array.isArray(entry?.tags) ? entry.tags : [];
-  const cleaned = raw.map((t) => String(t).trim()).filter(Boolean);
-  if (cleaned.length) return [...new Set(cleaned)];
-  if (entry?.category && entry.category !== "Journal") return [entry.category];
+  const cleaned = [
+    ...new Set(raw.map((t) => String(t).trim()).filter(Boolean)),
+  ];
+  if (cleaned.length) return cleaned;
+  if (entry?.category && entry.category !== "Journal")
+    return [String(entry.category).trim()];
   return [];
 }
 
@@ -99,13 +105,87 @@ function renderParagraphs(container, text, emptyFallback = "") {
   });
 }
 
+function escapeHtml(str = "") {
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function fileToCompressedDataUrl(file, maxSide = 1400, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => resolve(String(reader.result || ""));
+      img.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return resolve(String(reader.result || ""));
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function mergeWithCachedEntries(remoteList) {
+  let cached = [];
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    if (Array.isArray(raw)) cached = raw;
+  } catch {
+    // ignore storage errors
+  }
+  const byId = new Map(cached.map((e) => [String(e.id ?? e._id), e]));
+
+  return remoteList.map((item) => {
+    const key = String(item.id ?? item._id);
+    const local = byId.get(key);
+    if (!local) return item;
+    return {
+      ...local,
+      ...item,
+      journalBody:
+        item.journalBody !== undefined && item.journalBody !== ""
+          ? item.journalBody
+          : local.journalBody || "",
+      excerpt:
+        item.excerpt !== undefined && item.excerpt !== ""
+          ? item.excerpt
+          : local.excerpt || "",
+      photos:
+        Array.isArray(item.photos) && item.photos.length
+          ? item.photos
+          : Array.isArray(local.photos)
+            ? local.photos
+            : [],
+      tags:
+        Array.isArray(item.tags) && item.tags.length
+          ? item.tags
+          : Array.isArray(local.tags)
+            ? local.tags
+            : [],
+    };
+  });
+}
+
 const params = new URLSearchParams(window.location.search);
 const targetId = params.get("id");
 const settings = loadSettings();
 
+let allEntries = [];
 let currentEntry = null;
 let activePhotoIndex = 0;
 let draftPhotos = [];
+let draftTags = [];
 
 const metaEl = document.getElementById("memory-meta");
 const titleEl = document.getElementById("memory-title");
@@ -121,7 +201,6 @@ const summaryBlock = document.getElementById("memory-summary-block");
 const excerptEl = document.getElementById("memory-excerpt");
 const bodyEl = document.getElementById("memory-body");
 const mapLink = document.getElementById("memory-map-link");
-const addHereLink = document.getElementById("memory-add-here");
 
 function renderMemory(entry) {
   currentEntry = entry;
@@ -158,10 +237,7 @@ function renderMemory(entry) {
     if (tags.length) {
       tagsEl.hidden = false;
       tagsEl.innerHTML = tags
-        .map(
-          (tag) =>
-            `<span class="memory-tag-pill">${tag.replaceAll("<", "&lt;")}</span>`,
-        )
+        .map((tag) => `<span class="memory-tag-pill">${escapeHtml(tag)}</span>`)
         .join("");
     } else {
       tagsEl.hidden = true;
@@ -189,7 +265,7 @@ function renderMemory(entry) {
               class="gallery-thumb${idx === activePhotoIndex ? " is-active" : ""}"
               data-index="${idx}"
               aria-label="View photo ${idx + 1}">
-              <img src="${src}" alt="Photo ${idx + 1} of ${entry.title || "memory"}" />
+              <img src="${escapeHtml(src)}" alt="Photo ${idx + 1} of ${escapeHtml(entry.title || "memory")}" />
               ${idx === 0 ? `<span class="gallery-cover-badge">Cover</span>` : ""}
             </button>
           `,
@@ -202,40 +278,26 @@ function renderMemory(entry) {
   }
 
   const summaryText = String(entry.excerpt || "").trim();
-  const fullJournalText = String(entry.journalBody || entry.body || "").trim();
+  const fullJournalText = String(entry.journalBody ?? entry.body ?? "").trim();
 
   if (summaryBlock && excerptEl) {
-    if (summaryText && summaryText !== fullJournalText) {
+    if (summaryText) {
       summaryBlock.hidden = false;
       excerptEl.textContent = summaryText;
     } else {
       summaryBlock.hidden = true;
+      excerptEl.textContent = "";
     }
   }
 
   renderParagraphs(
     bodyEl,
-    fullJournalText || summaryText,
-    "No journal entry written yet.",
+    fullJournalText,
+    "No full journal entry written yet.",
   );
 
   if (mapLink && entry.id) {
     mapLink.href = `map.html?focus=${encodeURIComponent(entry.id)}`;
-  }
-
-  if (addHereLink) {
-    const q = new URLSearchParams();
-    if (entry.coords) {
-      const [lat, lng] = String(entry.coords)
-        .split(",")
-        .map((v) => v.trim());
-      if (lat) q.set("lat", lat);
-      if (lng) q.set("lng", lng);
-    }
-    if (entry.location) q.set("place", entry.location);
-    addHereLink.href = q.toString()
-      ? `add-memory.html?${q.toString()}`
-      : "add-memory.html";
   }
 }
 
@@ -249,6 +311,7 @@ galleryEl?.addEventListener("click", (e) => {
 // Lightbox
 const lightbox = document.getElementById("photo-lightbox");
 const lightboxImg = document.getElementById("lightbox-img");
+const lightboxCaption = document.getElementById("lightbox-caption");
 const closeLightboxBtn = document.getElementById("close-lightbox-btn");
 
 zoomHeroBtn?.addEventListener("click", () => {
@@ -257,6 +320,9 @@ zoomHeroBtn?.addEventListener("click", () => {
   if (!src || !lightbox || !lightboxImg) return;
   lightboxImg.src = src;
   lightboxImg.alt = currentEntry?.title || "Memory photo";
+  if (lightboxCaption) {
+    lightboxCaption.textContent = `${currentEntry?.title || "Memory"} · ${activePhotoIndex + 1} of ${photos.length}`;
+  }
   lightbox.showModal();
 });
 
@@ -265,6 +331,7 @@ closeLightboxBtn?.addEventListener("click", () => lightbox?.close());
 // Full Edit Dialog
 const editBtn = document.getElementById("edit-memory-btn");
 const editDialog = document.getElementById("memory-edit-dialog");
+const closeDialogXBtn = document.getElementById("close-dialog-x-btn");
 const editForm = document.getElementById("memory-edit-form");
 const cancelEditBtn = document.getElementById("cancel-memory-edit-btn");
 const saveEditBtn = document.getElementById("save-memory-edit-btn");
@@ -272,13 +339,102 @@ const editTitle = document.getElementById("edit-title");
 const editDate = document.getElementById("edit-date");
 const editLocation = document.getElementById("edit-location");
 const editCountry = document.getElementById("edit-country");
-const editTags = document.getElementById("edit-tags");
+const editTagChips = document.getElementById("edit-tag-chips");
+const editTagInput = document.getElementById("edit-tag-input");
+const editPresetTags = document.getElementById("edit-preset-tags");
 const editExcerpt = document.getElementById("edit-excerpt");
 const editJournalBody = document.getElementById("edit-journal-body");
 const editPhotoFiles = document.getElementById("edit-photo-files");
 const editPhotoUrl = document.getElementById("edit-photo-url");
 const editAddUrlBtn = document.getElementById("edit-add-url-btn");
 const editPhotoList = document.getElementById("edit-photo-list");
+
+function getAvailablePresetTags() {
+  const fromEntries = allEntries.flatMap((e) => [
+    ...(Array.isArray(e.tags) ? e.tags : []),
+    e.category || "",
+  ]);
+  return [
+    ...new Set(
+      [...PRESET_TAGS, ...fromEntries]
+        .map((t) => String(t).trim())
+        .filter((t) => t && t !== "Journal"),
+    ),
+  ];
+}
+
+function renderTagComposer() {
+  if (editTagChips) {
+    editTagChips.innerHTML = draftTags
+      .map(
+        (tag, i) => `
+          <span class="tag-chip">
+            <span>${escapeHtml(tag)}</span>
+            <button type="button" data-remove-tag="${i}" aria-label="Remove ${escapeHtml(tag)}">×</button>
+          </span>
+        `,
+      )
+      .join("");
+  }
+
+  if (editPresetTags) {
+    const presets = getAvailablePresetTags();
+    editPresetTags.innerHTML = presets
+      .map((tag) => {
+        const selected = draftTags.some(
+          (t) => t.toLowerCase() === tag.toLowerCase(),
+        );
+        return `
+          <button
+            type="button"
+            class="preset-tag-btn${selected ? " is-selected" : ""}"
+            data-preset-tag="${escapeHtml(tag)}">
+            ${escapeHtml(tag)}
+          </button>
+        `;
+      })
+      .join("");
+  }
+}
+
+function addDraftTag(raw) {
+  const cleaned = String(raw || "").trim();
+  if (!cleaned) return;
+  if (!draftTags.some((t) => t.toLowerCase() === cleaned.toLowerCase())) {
+    draftTags.push(cleaned);
+    renderTagComposer();
+  }
+}
+
+editTagInput?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === ",") {
+    e.preventDefault();
+    addDraftTag(editTagInput.value);
+    editTagInput.value = "";
+  }
+});
+
+editTagChips?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-remove-tag]");
+  if (!btn) return;
+  draftTags.splice(Number(btn.dataset.removeTag), 1);
+  renderTagComposer();
+});
+
+editPresetTags?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-preset-tag]");
+  if (!btn) return;
+  const tag = btn.dataset.presetTag;
+  const existsIdx = draftTags.findIndex(
+    (t) => t.toLowerCase() === tag.toLowerCase(),
+  );
+  if (existsIdx >= 0) {
+    draftTags.splice(existsIdx, 1);
+  } else {
+    draftTags.push(tag);
+  }
+  renderTagComposer();
+});
 
 function renderEditPhotos() {
   if (!editPhotoList) return;
@@ -290,7 +446,7 @@ function renderEditPhotos() {
     .map(
       (src, idx) => `
         <div class="edit-photo-card">
-          <img src="${src}" alt="Draft photo ${idx + 1}" />
+          <img src="${escapeHtml(src)}" alt="Draft photo ${idx + 1}" />
           <div class="edit-photo-bar">
             <button type="button" data-cover="${idx}" class="${idx === 0 ? "is-cover" : ""}">
               ${idx === 0 ? "Cover" : "Set cover"}
@@ -309,30 +465,35 @@ editBtn?.addEventListener("click", () => {
   editDate.value = currentEntry.date || new Date().toISOString().slice(0, 10);
   editLocation.value = currentEntry.location || "";
   editCountry.value = currentEntry.country || "";
-  editTags.value = getEntryTags(currentEntry).join(", ");
+  draftTags = [...getEntryTags(currentEntry)];
+  if (editTagInput) editTagInput.value = "";
+  renderTagComposer();
+
   editExcerpt.value = currentEntry.excerpt || "";
-  editJournalBody.value = currentEntry.journalBody || currentEntry.body || "";
+  editJournalBody.value = currentEntry.journalBody ?? currentEntry.body ?? "";
   draftPhotos = [...getEntryPhotos(currentEntry)];
   renderEditPhotos();
   editDialog.showModal();
 });
 
+closeDialogXBtn?.addEventListener("click", () => editDialog?.close());
 cancelEditBtn?.addEventListener("click", () => editDialog?.close());
 
-editPhotoFiles?.addEventListener("change", (e) => {
+editPhotoFiles?.addEventListener("change", async (e) => {
   const files = Array.from(e.target.files || []).filter((f) =>
     f.type.startsWith("image/"),
   );
-  files.forEach((file) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        draftPhotos.push(reader.result);
+  for (const file of files) {
+    try {
+      const dataUrl = await fileToCompressedDataUrl(file);
+      if (dataUrl) {
+        draftPhotos.push(dataUrl);
         renderEditPhotos();
       }
-    };
-    reader.readAsDataURL(file);
-  });
+    } catch {
+      showNotice(`Couldn't read ${file.name}.`);
+    }
+  }
   editPhotoFiles.value = "";
 });
 
@@ -362,21 +523,24 @@ editPhotoList?.addEventListener("click", (e) => {
   }
 });
 
+function syncEntriesCache(entriesList) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entriesList));
+  } catch {}
+}
+
 editForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!currentEntry) return;
 
-  const tags = editTags.value
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean);
-  const uniqueTags = [...new Set(tags)];
+  if (editTagInput?.value.trim()) {
+    addDraftTag(editTagInput.value);
+    editTagInput.value = "";
+  }
+
+  const uniqueTags = [...draftTags];
+  const excerpt = editExcerpt.value.trim();
   const journalBody = editJournalBody.value.trim();
-  const excerpt =
-    editExcerpt.value.trim() ||
-    journalBody.slice(0, 140) ||
-    currentEntry.excerpt ||
-    "";
 
   const patch = {
     title: editTitle.value.trim() || "Untitled memory",
@@ -384,7 +548,7 @@ editForm?.addEventListener("submit", async (e) => {
     location: editLocation.value.trim(),
     country: editCountry.value.trim(),
     tags: uniqueTags,
-    category: uniqueTags[0] || currentEntry.category || "Journal",
+    category: uniqueTags[0] || "Journal",
     excerpt,
     journalBody,
     photos: [...draftPhotos],
@@ -394,12 +558,21 @@ editForm?.addEventListener("submit", async (e) => {
   if (saveEditBtn) saveEditBtn.disabled = true;
   try {
     const saved = await updateEntry(currentEntry.id, patch);
+    const merged = {
+      ...currentEntry,
+      ...(saved && typeof saved === "object" ? saved : {}),
+      ...patch,
+    };
+    allEntries = allEntries.map((item) =>
+      String(item.id) === String(merged.id) ? merged : item,
+    );
+    syncEntriesCache(allEntries);
     activePhotoIndex = 0;
-    renderMemory(saved || { ...currentEntry, ...patch });
+    renderMemory(merged);
     editDialog?.close();
     showNotice("Memory updated");
   } catch {
-    showNotice("Couldn't save changes.");
+    showNotice("Couldn't save changes (check photo size or storage).");
   } finally {
     if (saveEditBtn) saveEditBtn.disabled = false;
   }
@@ -437,10 +610,11 @@ deleteBtn?.addEventListener("click", async () => {
 });
 
 async function initMemory() {
-  const entries = await listEntries();
+  const remote = await listEntries();
+  allEntries = Array.isArray(remote) ? mergeWithCachedEntries(remote) : [];
   const found =
-    entries.find((item) => String(item.id) === String(targetId)) ||
-    entries[0] ||
+    allEntries.find((item) => String(item.id) === String(targetId)) ||
+    allEntries[0] ||
     null;
   renderMemory(found);
 }
