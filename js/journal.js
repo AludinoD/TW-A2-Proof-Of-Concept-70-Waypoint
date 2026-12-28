@@ -94,6 +94,14 @@ function loadCachedEntries() {
   return [];
 }
 
+function saveCachedEntries(list) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 function escapeHtml(str = "") {
   return String(str)
     .replaceAll("&", "&amp;")
@@ -152,7 +160,51 @@ const editIdInput = document.getElementById("edit-id");
 const editTitleInput = document.getElementById("edit-title");
 const editLocationInput = document.getElementById("edit-location");
 const editExcerptInput = document.getElementById("edit-excerpt");
+const editTagsInput = document.getElementById("edit-tags-input");
+const editTagChips = document.getElementById("edit-tag-chips");
 const cancelEditBtn = document.getElementById("cancel-edit-btn");
+
+let quickEditTags = [];
+
+function renderQuickEditTags() {
+  if (!editTagChips) return;
+  editTagChips.innerHTML = quickEditTags
+    .map(
+      (tag, idx) => `
+        <span class="quick-tag-chip">
+          <span>${escapeHtml(tag)}</span>
+          <button type="button" data-remove-quick-tag="${idx}" aria-label="Remove ${escapeHtml(tag)}">×</button>
+        </span>
+      `,
+    )
+    .join("");
+}
+
+function addQuickEditTag(raw) {
+  const clean = String(raw || "")
+    .replace(/,/g, "")
+    .trim();
+  if (!clean) return;
+  if (!quickEditTags.some((t) => t.toLowerCase() === clean.toLowerCase())) {
+    quickEditTags.push(clean);
+    renderQuickEditTags();
+  }
+}
+
+editTagsInput?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === ",") {
+    e.preventDefault();
+    addQuickEditTag(editTagsInput.value);
+    editTagsInput.value = "";
+  }
+});
+
+editTagChips?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-remove-quick-tag]");
+  if (!btn) return;
+  quickEditTags.splice(Number(btn.dataset.removeQuickTag), 1);
+  renderQuickEditTags();
+});
 
 function syncSelectOptions(selectEl, values, currentValue) {
   if (!selectEl) return;
@@ -426,6 +478,7 @@ gridEl?.addEventListener("click", async (e) => {
       try {
         await deleteEntry(id);
         entries = entries.filter((item) => String(item.id) !== String(id));
+        saveCachedEntries(entries);
         populateDynamicFilters();
         renderEntries();
         showNotice("Memory deleted");
@@ -443,6 +496,9 @@ gridEl?.addEventListener("click", async (e) => {
         .filter(Boolean)
         .join(", ");
       editExcerptInput.value = target.excerpt || "";
+      quickEditTags = normalizeTags(target);
+      if (editTagsInput) editTagsInput.value = "";
+      renderQuickEditTags();
       editDialog.showModal();
     }
     return;
@@ -465,6 +521,11 @@ editForm?.addEventListener("submit", async (e) => {
   const existing = entries.find((item) => String(item.id) === String(id));
   if (!existing) return;
 
+  if (editTagsInput?.value.trim()) {
+    addQuickEditTag(editTagsInput.value);
+    editTagsInput.value = "";
+  }
+
   const rawLoc = editLocationInput.value.trim();
   const parts = rawLoc
     .split(",")
@@ -472,12 +533,15 @@ editForm?.addEventListener("submit", async (e) => {
     .filter(Boolean);
   const country = parts.length > 1 ? parts.pop() : "";
   const location = parts.join(", ") || rawLoc;
+  const nextTags = [...quickEditTags];
 
   const patch = {
     title: editTitleInput.value.trim(),
     location,
     country: country || existing.country || "",
     excerpt: editExcerptInput.value.trim(),
+    tags: nextTags,
+    category: nextTags[0] || "Journal",
   };
 
   const submitBtn = editForm.querySelector('button[type="submit"]');
@@ -493,6 +557,7 @@ editForm?.addEventListener("submit", async (e) => {
     entries = entries.map((item) =>
       String(item.id) === String(id) ? merged : item,
     );
+    saveCachedEntries(entries);
     populateDynamicFilters();
     editDialog?.close();
     renderEntries();
@@ -537,10 +602,7 @@ async function refreshJournal({ useCacheFirst = true } = {}) {
       })
       .filter(Boolean);
 
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-    } catch {}
-
+    saveCachedEntries(entries);
     populateDynamicFilters();
     renderEntries();
   }
