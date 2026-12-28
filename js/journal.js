@@ -5,45 +5,6 @@ import { listEntries, updateEntry, deleteEntry } from "./api.js";
 const STORAGE_KEY = "waypoint_journal_entries_v1";
 const SETTINGS_KEY = "waypoint_settings_v1";
 
-const FALLBACK_ENTRIES = [
-  {
-    id: "seed-florence",
-    title: "A slow morning in Florence",
-    location: "Piazza del Duomo, Florence",
-    country: "Italy",
-    category: "City",
-    date: "2026-09-14",
-    coords: "43.7731, 11.2560",
-    excerpt: "Espresso by the steps before the bells started ringing.",
-    photo:
-      "https://images.unsplash.com/photo-1543429258-0b363022a3e4?auto=format&fit=crop&w=900&q=80",
-  },
-  {
-    id: "seed-kyoto",
-    title: "Lanterns along Pontocho",
-    location: "Nakagyo Ward, Kyoto",
-    country: "Japan",
-    category: "Food & Culture",
-    date: "2026-10-03",
-    coords: "35.0050, 135.7711",
-    excerpt: "Light rain on the alley stones and warm broth.",
-    photo:
-      "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=900&q=80",
-  },
-  {
-    id: "seed-dubai",
-    title: "Creek crossing at dusk",
-    location: "Deira, Dubai",
-    country: "United Arab Emirates",
-    category: "Coast",
-    date: "2026-11-22",
-    coords: "25.2707, 55.3353",
-    excerpt: "Abra wake turning copper as the call to prayer echoed.",
-    photo:
-      "https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=900&q=80",
-  },
-];
-
 function loadSettings() {
   try {
     return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") || {};
@@ -73,6 +34,15 @@ function formatDate(dateStr, format) {
   return dateStr;
 }
 
+function normalizeTags(entry) {
+  const raw = Array.isArray(entry?.tags) ? entry.tags : [];
+  const tags = [...new Set(raw.map((t) => String(t).trim()).filter(Boolean))];
+  if (!tags.length && entry?.category && entry.category !== "Journal") {
+    tags.push(String(entry.category).trim());
+  }
+  return tags;
+}
+
 function normalizeEntry(entry) {
   if (!entry || typeof entry !== "object") return null;
   const title = entry.title || entry.headline || "";
@@ -80,9 +50,13 @@ function normalizeEntry(entry) {
   const country = entry.country || "";
   const excerpt =
     entry.excerpt || entry.summary || entry.journalBody || entry.body || "";
+  const journalBody = entry.journalBody || entry.body || "";
   const photo = entry.photo || entry.photos?.[0] || entry.image || "";
+  const tags = normalizeTags(entry);
 
-  if (!title && !location && !country && !excerpt && !photo) return null;
+  if (!title && !location && !country && !excerpt && !photo && !tags.length) {
+    return null;
+  }
 
   return {
     ...entry,
@@ -91,6 +65,9 @@ function normalizeEntry(entry) {
     location,
     country,
     excerpt,
+    journalBody,
+    tags,
+    category: entry.category || tags[0] || "",
     photo,
   };
 }
@@ -99,13 +76,12 @@ function loadCachedEntries() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (Array.isArray(raw)) {
-      const cleaned = raw.map(normalizeEntry).filter(Boolean);
-      if (cleaned.length) return cleaned;
+      return raw.map(normalizeEntry).filter(Boolean);
     }
   } catch {
     // ignore storage errors
   }
-  return [...FALLBACK_ENTRIES];
+  return [];
 }
 
 function escapeHtml(str = "") {
@@ -168,23 +144,54 @@ const editLocationInput = document.getElementById("edit-location");
 const editExcerptInput = document.getElementById("edit-excerpt");
 const cancelEditBtn = document.getElementById("cancel-edit-btn");
 
-function populateDynamicFilters() {
-  if (countrySelect) {
-    const existing = new Set([...countrySelect.options].map((o) => o.value));
-    const countries = [
-      ...new Set(entries.map((e) => e.country).filter(Boolean)),
-    ].sort();
-    countries.forEach((country) => {
-      if (existing.has(country)) return;
-      const opt = document.createElement("option");
-      opt.value = country;
-      opt.textContent = country;
-      countrySelect.appendChild(opt);
-    });
+function syncSelectOptions(selectEl, values, currentValue) {
+  if (!selectEl) return;
+  const firstOpt = selectEl.options[0];
+  const placeholderValue = firstOpt ? firstOpt.value : "all";
+  const placeholderLabel = firstOpt ? firstOpt.textContent : "All";
+
+  const sorted = [...new Set(values.filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+
+  selectEl.innerHTML = "";
+  const allOpt = document.createElement("option");
+  allOpt.value = placeholderValue;
+  allOpt.textContent = placeholderLabel;
+  selectEl.appendChild(allOpt);
+
+  sorted.forEach((val) => {
+    const opt = document.createElement("option");
+    opt.value = val;
+    opt.textContent = val;
+    selectEl.appendChild(opt);
+  });
+
+  if (
+    currentValue &&
+    (currentValue === placeholderValue || sorted.includes(currentValue))
+  ) {
+    selectEl.value = currentValue;
+  } else {
+    selectEl.value = placeholderValue;
   }
+}
+
+function populateDynamicFilters() {
+  syncSelectOptions(
+    countrySelect,
+    entries.map((e) => e.country),
+    countrySelect?.value,
+  );
+
+  const allTags = entries.flatMap((e) => [
+    ...(Array.isArray(e.tags) ? e.tags : []),
+    e.category || "",
+  ]);
+  syncSelectOptions(categorySelect, allTags, categorySelect?.value);
 
   if (monthSelect) {
-    const existing = new Set([...monthSelect.options].map((o) => o.value));
+    const currentMonth = monthSelect.value;
     const months = [
       ...new Set(
         entries
@@ -195,8 +202,14 @@ function populateDynamicFilters() {
       .sort()
       .reverse();
 
+    const firstOpt = monthSelect.options[0];
+    monthSelect.innerHTML = "";
+    const allOpt = document.createElement("option");
+    allOpt.value = firstOpt?.value || "all";
+    allOpt.textContent = firstOpt?.textContent || "All dates";
+    monthSelect.appendChild(allOpt);
+
     months.forEach((ym) => {
-      if (existing.has(ym)) return;
       const [y, m] = ym.split("-");
       const label = new Date(Number(y), Number(m) - 1, 1).toLocaleDateString(
         "en-US",
@@ -207,6 +220,11 @@ function populateDynamicFilters() {
       opt.textContent = label;
       monthSelect.appendChild(opt);
     });
+
+    monthSelect.value =
+      currentMonth && (currentMonth === "all" || months.includes(currentMonth))
+        ? currentMonth
+        : "all";
   }
 }
 
@@ -231,15 +249,22 @@ function resetFilters() {
   renderEntries();
 }
 
+function matchesSelectedTag(entry, selectedTag) {
+  if (!selectedTag || selectedTag === "all") return true;
+  const target = selectedTag.toLowerCase();
+  const tags = Array.isArray(entry.tags) ? entry.tags : [];
+  return (
+    tags.some((t) => String(t).toLowerCase() === target) ||
+    String(entry.category || "").toLowerCase() === target
+  );
+}
+
 function renderEntries() {
-  if (!gridEl) {
-    console.warn("journal.js: missing #journal-grid / #entries-grid element");
-    return;
-  }
+  if (!gridEl) return;
 
   const q = (searchInput?.value || "").trim().toLowerCase();
   const country = countrySelect?.value || "all";
-  const category = categorySelect?.value || "all";
+  const tagFilter = categorySelect?.value || "all";
   const month = monthSelect?.value || "all";
   const sort = sortSelect?.value || "newest";
 
@@ -248,13 +273,14 @@ function renderEntries() {
   const filtered = entries
     .filter((entry) => {
       const matchesCountry = country === "all" || entry.country === country;
-      const matchesCategory = category === "all" || entry.category === category;
+      const matchesTag = matchesSelectedTag(entry, tagFilter);
       const matchesMonth =
         month === "all" || String(entry.date || "").startsWith(month);
+      const tagText = Array.isArray(entry.tags) ? entry.tags.join(" ") : "";
       const hay =
-        `${entry.title || ""} ${entry.location || ""} ${entry.country || ""} ${entry.category || ""} ${entry.excerpt || ""}`.toLowerCase();
+        `${entry.title || ""} ${entry.location || ""} ${entry.country || ""} ${entry.category || ""} ${tagText} ${entry.excerpt || ""}`.toLowerCase();
       const matchesQuery = !q || hay.includes(q);
-      return matchesCountry && matchesCategory && matchesMonth && matchesQuery;
+      return matchesCountry && matchesTag && matchesMonth && matchesQuery;
     })
     .sort((a, b) => {
       const da = String(a.date || "");
@@ -283,12 +309,13 @@ function renderEntries() {
         .filter(Boolean)
         .join(", ");
       const title = escapeHtml(entry.title || "Untitled memory");
+      const primaryTag = entry.tags?.[0] || entry.category || "";
 
       return `
         <article class="entry-card" data-id="${escapeHtml(entry.id)}" data-href="${href}">
           <div class="entry-media">
             ${photo ? `<img src="${escapeHtml(photo)}" alt="${escapeHtml(entry.alt || entry.title || "Memory photo")}" loading="lazy" />` : ""}
-            ${entry.category ? `<span class="entry-tag">${escapeHtml(entry.category)}</span>` : ""}
+            ${primaryTag ? `<span class="entry-tag">${escapeHtml(primaryTag)}</span>` : ""}
           </div>
           <div class="entry-body">
             <p class="entry-meta">${escapeHtml([placeText, dateText].filter(Boolean).join(" · "))}</p>
@@ -308,7 +335,6 @@ function renderEntries() {
     .join("");
 }
 
-// Mobile filter toggle
 filterToggleBtn?.addEventListener("click", () => {
   const expanded = filterToggleBtn.getAttribute("aria-expanded") === "true";
   const next = !expanded;
@@ -316,7 +342,6 @@ filterToggleBtn?.addEventListener("click", () => {
   if (filterSecondaryGrid) filterSecondaryGrid.hidden = !next;
 });
 
-// Filters & reset
 searchInput?.addEventListener("input", renderEntries);
 countrySelect?.addEventListener("change", renderEntries);
 categorySelect?.addEventListener("change", renderEntries);
@@ -419,13 +444,11 @@ async function initJournal() {
   renderEntries();
 
   const remote = await listEntries();
-  if (Array.isArray(remote) && remote.length) {
+  if (Array.isArray(remote)) {
     const cleaned = remote.map(normalizeEntry).filter(Boolean);
-    if (cleaned.length) {
-      entries = cleaned;
-      populateDynamicFilters();
-      renderEntries();
-    }
+    entries = cleaned;
+    populateDynamicFilters();
+    renderEntries();
   }
 }
 
