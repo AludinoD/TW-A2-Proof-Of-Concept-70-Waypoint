@@ -1,8 +1,23 @@
 // js/memory.js
 import { applyTheme, getSavedTheme, toggleTheme, showNotice } from "./ui.js";
-import { listEntries, deleteEntry, readCachedEntries } from "./api.js";
+import { listEntries, updateEntry, deleteEntry } from "./api.js";
 
 const SETTINGS_KEY = "waypoint_settings_v1";
+
+const themeBtn = document.getElementById("theme-toggle");
+applyTheme(getSavedTheme(), { animate: false, buttonEl: themeBtn });
+themeBtn?.addEventListener("click", () => {
+  const next = toggleTheme(themeBtn);
+  showNotice(next === "dark" ? "Dark theme enabled" : "Light theme enabled");
+});
+
+const menuBtn = document.getElementById("menu-toggle");
+const mobileDrawer = document.getElementById("mobile-drawer");
+menuBtn?.addEventListener("click", () => {
+  const open = menuBtn.getAttribute("aria-expanded") !== "true";
+  menuBtn.setAttribute("aria-expanded", String(open));
+  if (mobileDrawer) mobileDrawer.hidden = !open;
+});
 
 function loadSettings() {
   try {
@@ -33,96 +48,98 @@ function formatDate(dateStr, format) {
   return dateStr;
 }
 
-function formatCoords(coordsStr, precision) {
-  if (!coordsStr || !coordsStr.includes(",")) return "";
-  const [latR, lngR] = coordsStr.split(",");
-  const lat = Number(latR.trim());
-  const lng = Number(lngR.trim());
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return coordsStr;
-  const p = precision === "4" ? 4 : 2;
-  return `${lat.toFixed(p)}, ${lng.toFixed(p)}`;
+function formatCoords(coords, precision = 4) {
+  if (!coords) return "";
+  const parts = String(coords)
+    .split(",")
+    .map((n) => Number(n.trim()));
+  if (parts.length !== 2 || parts.some((n) => Number.isNaN(n)))
+    return String(coords);
+  const p = Math.min(Math.max(Number(precision) || 4, 0), 6);
+  return `${parts[0].toFixed(p)}, ${parts[1].toFixed(p)}`;
 }
 
-function loadCachedEntries() {
-  return readCachedEntries();
+function getEntryPhotos(entry) {
+  const list = [];
+  if (Array.isArray(entry?.photos)) list.push(...entry.photos);
+  if (entry?.photo) list.unshift(entry.photo);
+  return [
+    ...new Set(list.filter((src) => typeof src === "string" && src.trim())),
+  ];
 }
 
-// Theme & drawer
-const themeBtn = document.getElementById("theme-toggle");
-applyTheme(getSavedTheme(), { animate: false, buttonEl: themeBtn });
-themeBtn?.addEventListener("click", () => {
-  const next = toggleTheme(themeBtn);
-  showNotice(next === "dark" ? "Dark theme enabled" : "Light theme enabled");
-});
+function getEntryTags(entry) {
+  const raw = Array.isArray(entry?.tags) ? entry.tags : [];
+  const cleaned = raw.map((t) => String(t).trim()).filter(Boolean);
+  if (cleaned.length) return [...new Set(cleaned)];
+  if (entry?.category && entry.category !== "Journal") return [entry.category];
+  return [];
+}
 
-const menuBtn = document.getElementById("menu-toggle");
-const mobileDrawer = document.getElementById("mobile-drawer");
-menuBtn?.addEventListener("click", () => {
-  const open = menuBtn.getAttribute("aria-expanded") !== "true";
-  menuBtn.setAttribute("aria-expanded", String(open));
-  if (mobileDrawer) mobileDrawer.hidden = !open;
-});
+function renderParagraphs(container, text, emptyFallback = "") {
+  if (!container) return;
+  const source = String(text || "").trim();
+  if (!source) {
+    container.textContent = emptyFallback;
+    return;
+  }
+  const paragraphs = source
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean);
 
-// DOM references
+  container.innerHTML = "";
+  paragraphs.forEach((para) => {
+    const p = document.createElement("p");
+    para.split("\n").forEach((line, idx) => {
+      if (idx > 0) p.appendChild(document.createElement("br"));
+      p.appendChild(document.createTextNode(line));
+    });
+    container.appendChild(p);
+  });
+}
+
 const params = new URLSearchParams(window.location.search);
-const entryId = params.get("id");
+const targetId = params.get("id");
 const settings = loadSettings();
+
+let currentEntry = null;
+let activePhotoIndex = 0;
+let draftPhotos = [];
 
 const metaEl = document.getElementById("memory-meta");
 const titleEl = document.getElementById("memory-title");
 const coordsEl = document.getElementById("memory-coords");
+const tagsEl = document.getElementById("memory-tags");
+const heroWrap = document.getElementById("memory-hero-wrap");
 const heroImg = document.getElementById("memory-hero-img");
+const zoomHeroBtn = document.getElementById("zoom-hero-btn");
+const gallerySection = document.getElementById("memory-gallery-section");
+const photoCountEl = document.getElementById("memory-photo-count");
 const galleryEl = document.getElementById("memory-gallery");
+const summaryBlock = document.getElementById("memory-summary-block");
 const excerptEl = document.getElementById("memory-excerpt");
 const bodyEl = document.getElementById("memory-body");
 const mapLink = document.getElementById("memory-map-link");
 const addHereLink = document.getElementById("memory-add-here");
 
-const deleteBtn = document.getElementById("delete-memory-btn");
-let armedTimer = null;
-let activeEntry = null;
-let galleryBound = false;
-
-function resetDeleteButton() {
-  if (!deleteBtn) return;
-  deleteBtn.dataset.armed = "false";
-  deleteBtn.disabled = !activeEntry;
-  deleteBtn.textContent = "Delete memory";
-  deleteBtn.classList.remove("is-armed");
-}
-
-function resolveEntry(list) {
-  if (!Array.isArray(list) || !list.length || !entryId) return null;
-  return list.find((e) => String(e.id) === String(entryId)) || null;
-}
-
-function renderEmptyState(message = "Memory not found.") {
-  activeEntry = null;
-  document.title = "Waypoint — Memory";
-  if (metaEl) metaEl.textContent = "";
-  if (titleEl) titleEl.textContent = message;
-  if (coordsEl) coordsEl.textContent = "";
-  if (heroImg) {
-    heroImg.removeAttribute("src");
-    heroImg.alt = "";
-  }
-  if (galleryEl) {
-    galleryEl.hidden = true;
-    galleryEl.innerHTML = "";
-  }
-  if (excerptEl) excerptEl.textContent = "";
-  if (bodyEl) bodyEl.textContent = "";
-  if (mapLink) mapLink.removeAttribute("href");
-  if (addHereLink) addHereLink.removeAttribute("href");
-  resetDeleteButton();
-}
-
 function renderMemory(entry) {
-  activeEntry = entry;
+  currentEntry = entry;
   if (!entry) {
-    renderEmptyState(entryId ? "Memory not found." : "No memory selected.");
+    document.title = "Waypoint — Memory not found";
+    if (titleEl) titleEl.textContent = "Memory not found";
+    if (metaEl) metaEl.textContent = "";
+    if (coordsEl) coordsEl.textContent = "";
+    if (tagsEl) tagsEl.hidden = true;
+    if (heroWrap) heroWrap.hidden = true;
+    if (gallerySection) gallerySection.hidden = true;
+    if (summaryBlock) summaryBlock.hidden = true;
+    if (bodyEl) bodyEl.textContent = "This memory may have been removed.";
     return;
   }
+
+  const photos = getEntryPhotos(entry);
+  if (activePhotoIndex >= photos.length) activePhotoIndex = 0;
 
   document.title = `Waypoint — ${entry.title || "Memory"}`;
   const formattedDate = formatDate(entry.date, settings.dateFormat);
@@ -136,72 +153,264 @@ function renderMemory(entry) {
   if (coordsEl)
     coordsEl.textContent = coordsText ? `Coordinates: ${coordsText}` : "";
 
-  const photos =
-    Array.isArray(entry.photos) && entry.photos.length
-      ? entry.photos
-      : [entry.photo].filter(Boolean);
-
-  if (heroImg) {
-    if (photos[0]) {
-      heroImg.src = photos[0];
-      heroImg.alt = entry.title || "Memory photo";
+  const tags = getEntryTags(entry);
+  if (tagsEl) {
+    if (tags.length) {
+      tagsEl.hidden = false;
+      tagsEl.innerHTML = tags
+        .map(
+          (tag) =>
+            `<span class="memory-tag-pill">${tag.replaceAll("<", "&lt;")}</span>`,
+        )
+        .join("");
     } else {
-      heroImg.removeAttribute("src");
-      heroImg.alt = "";
+      tagsEl.hidden = true;
+      tagsEl.innerHTML = "";
     }
   }
 
-  if (galleryEl) {
+  if (photos.length && heroWrap && heroImg) {
+    heroWrap.hidden = false;
+    heroImg.src = photos[activePhotoIndex];
+    heroImg.alt = entry.title || "Memory photo";
+  } else if (heroWrap) {
+    heroWrap.hidden = true;
+  }
+
+  if (gallerySection && galleryEl) {
     if (photos.length > 1) {
-      galleryEl.hidden = false;
+      gallerySection.hidden = false;
+      if (photoCountEl) photoCountEl.textContent = `${photos.length} photos`;
       galleryEl.innerHTML = photos
         .map(
-          (src, i) =>
-            `<img src="${src}" alt="Photo ${i + 1}" data-src="${src}" />`,
+          (src, idx) => `
+            <button
+              type="button"
+              class="gallery-thumb${idx === activePhotoIndex ? " is-active" : ""}"
+              data-index="${idx}"
+              aria-label="View photo ${idx + 1}">
+              <img src="${src}" alt="Photo ${idx + 1} of ${entry.title || "memory"}" />
+              ${idx === 0 ? `<span class="gallery-cover-badge">Cover</span>` : ""}
+            </button>
+          `,
         )
         .join("");
-
-      if (!galleryBound) {
-        galleryEl.addEventListener("click", (e) => {
-          const img = e.target.closest("img");
-          if (!img || !heroImg) return;
-          heroImg.src = img.dataset.src;
-        });
-        galleryBound = true;
-      }
     } else {
-      galleryEl.hidden = true;
+      gallerySection.hidden = true;
       galleryEl.innerHTML = "";
     }
   }
 
-  if (excerptEl) excerptEl.textContent = entry.excerpt || "";
-  if (bodyEl) bodyEl.textContent = entry.journalBody || entry.excerpt || "";
+  const summaryText = String(entry.excerpt || "").trim();
+  const fullJournalText = String(entry.journalBody || entry.body || "").trim();
+
+  if (summaryBlock && excerptEl) {
+    if (summaryText && summaryText !== fullJournalText) {
+      summaryBlock.hidden = false;
+      excerptEl.textContent = summaryText;
+    } else {
+      summaryBlock.hidden = true;
+    }
+  }
+
+  renderParagraphs(
+    bodyEl,
+    fullJournalText || summaryText,
+    "No journal entry written yet.",
+  );
 
   if (mapLink && entry.id) {
     mapLink.href = `map.html?focus=${encodeURIComponent(entry.id)}`;
-  } else {
-    mapLink?.removeAttribute("href");
   }
 
-  if (addHereLink && entry.coords) {
-    const [lat, lng] = entry.coords.split(",").map((v) => v.trim());
-    const q = new URLSearchParams({
-      lat: lat || "",
-      lng: lng || "",
-      place: entry.location || "",
-    });
-    addHereLink.href = `add-memory.html?${q.toString()}`;
-  } else {
-    addHereLink?.removeAttribute("href");
+  if (addHereLink) {
+    const q = new URLSearchParams();
+    if (entry.coords) {
+      const [lat, lng] = String(entry.coords)
+        .split(",")
+        .map((v) => v.trim());
+      if (lat) q.set("lat", lat);
+      if (lng) q.set("lng", lng);
+    }
+    if (entry.location) q.set("place", entry.location);
+    addHereLink.href = q.toString()
+      ? `add-memory.html?${q.toString()}`
+      : "add-memory.html";
   }
-
-  resetDeleteButton();
 }
 
+galleryEl?.addEventListener("click", (e) => {
+  const thumb = e.target.closest(".gallery-thumb");
+  if (!thumb) return;
+  activePhotoIndex = Number(thumb.dataset.index) || 0;
+  renderMemory(currentEntry);
+});
+
+// Lightbox
+const lightbox = document.getElementById("photo-lightbox");
+const lightboxImg = document.getElementById("lightbox-img");
+const closeLightboxBtn = document.getElementById("close-lightbox-btn");
+
+zoomHeroBtn?.addEventListener("click", () => {
+  const photos = getEntryPhotos(currentEntry);
+  const src = photos[activePhotoIndex];
+  if (!src || !lightbox || !lightboxImg) return;
+  lightboxImg.src = src;
+  lightboxImg.alt = currentEntry?.title || "Memory photo";
+  lightbox.showModal();
+});
+
+closeLightboxBtn?.addEventListener("click", () => lightbox?.close());
+
+// Full Edit Dialog
+const editBtn = document.getElementById("edit-memory-btn");
+const editDialog = document.getElementById("memory-edit-dialog");
+const editForm = document.getElementById("memory-edit-form");
+const cancelEditBtn = document.getElementById("cancel-memory-edit-btn");
+const saveEditBtn = document.getElementById("save-memory-edit-btn");
+const editTitle = document.getElementById("edit-title");
+const editDate = document.getElementById("edit-date");
+const editLocation = document.getElementById("edit-location");
+const editCountry = document.getElementById("edit-country");
+const editTags = document.getElementById("edit-tags");
+const editExcerpt = document.getElementById("edit-excerpt");
+const editJournalBody = document.getElementById("edit-journal-body");
+const editPhotoFiles = document.getElementById("edit-photo-files");
+const editPhotoUrl = document.getElementById("edit-photo-url");
+const editAddUrlBtn = document.getElementById("edit-add-url-btn");
+const editPhotoList = document.getElementById("edit-photo-list");
+
+function renderEditPhotos() {
+  if (!editPhotoList) return;
+  if (!draftPhotos.length) {
+    editPhotoList.innerHTML = `<p class="memory-photo-count">No photos attached.</p>`;
+    return;
+  }
+  editPhotoList.innerHTML = draftPhotos
+    .map(
+      (src, idx) => `
+        <div class="edit-photo-card">
+          <img src="${src}" alt="Draft photo ${idx + 1}" />
+          <div class="edit-photo-bar">
+            <button type="button" data-cover="${idx}" class="${idx === 0 ? "is-cover" : ""}">
+              ${idx === 0 ? "Cover" : "Set cover"}
+            </button>
+            <button type="button" data-remove="${idx}">Remove</button>
+          </div>
+        </div>
+      `,
+    )
+    .join("");
+}
+
+editBtn?.addEventListener("click", () => {
+  if (!currentEntry || !editDialog) return;
+  editTitle.value = currentEntry.title || "";
+  editDate.value = currentEntry.date || new Date().toISOString().slice(0, 10);
+  editLocation.value = currentEntry.location || "";
+  editCountry.value = currentEntry.country || "";
+  editTags.value = getEntryTags(currentEntry).join(", ");
+  editExcerpt.value = currentEntry.excerpt || "";
+  editJournalBody.value = currentEntry.journalBody || currentEntry.body || "";
+  draftPhotos = [...getEntryPhotos(currentEntry)];
+  renderEditPhotos();
+  editDialog.showModal();
+});
+
+cancelEditBtn?.addEventListener("click", () => editDialog?.close());
+
+editPhotoFiles?.addEventListener("change", (e) => {
+  const files = Array.from(e.target.files || []).filter((f) =>
+    f.type.startsWith("image/"),
+  );
+  files.forEach((file) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        draftPhotos.push(reader.result);
+        renderEditPhotos();
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+  editPhotoFiles.value = "";
+});
+
+editAddUrlBtn?.addEventListener("click", () => {
+  const url = editPhotoUrl?.value.trim();
+  if (!url) return;
+  draftPhotos.push(url);
+  editPhotoUrl.value = "";
+  renderEditPhotos();
+});
+
+editPhotoList?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  if (btn.dataset.remove !== undefined) {
+    draftPhotos.splice(Number(btn.dataset.remove), 1);
+    renderEditPhotos();
+    return;
+  }
+  if (btn.dataset.cover !== undefined) {
+    const idx = Number(btn.dataset.cover);
+    if (idx > 0 && idx < draftPhotos.length) {
+      const [picked] = draftPhotos.splice(idx, 1);
+      draftPhotos.unshift(picked);
+      renderEditPhotos();
+    }
+  }
+});
+
+editForm?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!currentEntry) return;
+
+  const tags = editTags.value
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+  const uniqueTags = [...new Set(tags)];
+  const journalBody = editJournalBody.value.trim();
+  const excerpt =
+    editExcerpt.value.trim() ||
+    journalBody.slice(0, 140) ||
+    currentEntry.excerpt ||
+    "";
+
+  const patch = {
+    title: editTitle.value.trim() || "Untitled memory",
+    date: editDate.value || currentEntry.date,
+    location: editLocation.value.trim(),
+    country: editCountry.value.trim(),
+    tags: uniqueTags,
+    category: uniqueTags[0] || currentEntry.category || "Journal",
+    excerpt,
+    journalBody,
+    photos: [...draftPhotos],
+    photo: draftPhotos[0] || "",
+  };
+
+  if (saveEditBtn) saveEditBtn.disabled = true;
+  try {
+    const saved = await updateEntry(currentEntry.id, patch);
+    activePhotoIndex = 0;
+    renderMemory(saved || { ...currentEntry, ...patch });
+    editDialog?.close();
+    showNotice("Memory updated");
+  } catch {
+    showNotice("Couldn't save changes.");
+  } finally {
+    if (saveEditBtn) saveEditBtn.disabled = false;
+  }
+});
+
 // Two-click delete
+const deleteBtn = document.getElementById("delete-memory-btn");
+let armedTimer = null;
+
 deleteBtn?.addEventListener("click", async () => {
-  if (!activeEntry) return;
+  if (!currentEntry) return;
   const armed = deleteBtn.dataset.armed === "true";
   if (!armed) {
     deleteBtn.dataset.armed = "true";
@@ -209,39 +418,31 @@ deleteBtn?.addEventListener("click", async () => {
     deleteBtn.classList.add("is-armed");
     showNotice("Click again to delete this memory.");
     window.clearTimeout(armedTimer);
-    armedTimer = window.setTimeout(resetDeleteButton, 4500);
+    armedTimer = window.setTimeout(() => {
+      deleteBtn.dataset.armed = "false";
+      deleteBtn.textContent = "Delete memory";
+      deleteBtn.classList.remove("is-armed");
+    }, 4500);
     return;
   }
 
-  window.clearTimeout(armedTimer);
   deleteBtn.disabled = true;
-  deleteBtn.textContent = "Deleting...";
-
   try {
-    await deleteEntry(activeEntry.id);
-    showNotice("Memory deleted");
+    await deleteEntry(currentEntry.id);
     window.location.href = "journal.html";
   } catch {
-    resetDeleteButton();
-    showNotice("Couldn't delete memory from database.");
+    deleteBtn.disabled = false;
+    showNotice("Couldn't delete memory.");
   }
 });
 
 async function initMemory() {
-  const cachedMatch = resolveEntry(loadCachedEntries());
-  if (cachedMatch) {
-    renderMemory(cachedMatch);
-  } else {
-    renderEmptyState(entryId ? "Loading memory..." : "No memory selected.");
-  }
-
-  const remote = await listEntries();
-  const remoteMatch = resolveEntry(remote);
-  if (remoteMatch) {
-    renderMemory(remoteMatch);
-  } else if (!cachedMatch) {
-    renderEmptyState(entryId ? "Memory not found." : "No memory selected.");
-  }
+  const entries = await listEntries();
+  const found =
+    entries.find((item) => String(item.id) === String(targetId)) ||
+    entries[0] ||
+    null;
+  renderMemory(found);
 }
 
 initMemory();

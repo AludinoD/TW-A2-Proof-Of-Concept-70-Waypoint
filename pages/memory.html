@@ -30,14 +30,14 @@
         </nav>
 
         <div class="nav-actions">
-          <a href="add-memory.html" class="btn btn-primary memory-add-btn"
-            >+ Add memory</a
-          >
           <button
             id="theme-toggle"
             type="button"
             class="icon-btn"
             aria-label="Toggle theme"></button>
+          <a href="add-memory.html" class="btn btn-primary memory-add-btn"
+            >Add memory</a
+          >
           <button
             id="menu-toggle"
             type="button"
@@ -69,6 +69,9 @@
           <span aria-hidden="true">←</span> Back to journal
         </a>
         <div class="memory-topbar-actions">
+          <button id="edit-memory-btn" type="button" class="btn btn-secondary">
+            Edit memory
+          </button>
           <a id="memory-map-link" href="map.html" class="btn btn-secondary"
             >View on map</a
           >
@@ -83,29 +86,155 @@
           <p id="memory-meta" class="memory-meta"></p>
           <h1 id="memory-title" class="memory-title">Loading memory…</h1>
           <p id="memory-coords" class="memory-coords"></p>
+          <div id="memory-tags" class="memory-tags" hidden></div>
         </header>
 
-        <figure class="memory-hero-wrap">
+        <figure class="memory-hero-wrap" id="memory-hero-wrap" hidden>
           <img id="memory-hero-img" src="" alt="" />
+          <button id="zoom-hero-btn" type="button" class="hero-zoom-btn">
+            Inspect photo
+          </button>
         </figure>
 
-        <div id="memory-gallery" class="memory-gallery" hidden></div>
+        <section
+          id="memory-gallery-section"
+          class="memory-gallery-section"
+          hidden>
+          <div class="memory-gallery-head">
+            <h2 class="memory-section-label">Uploaded photos</h2>
+            <span id="memory-photo-count" class="memory-photo-count"></span>
+          </div>
+          <div id="memory-gallery" class="memory-gallery"></div>
+        </section>
 
         <section class="memory-body-card" aria-label="Journal entry">
-          <p id="memory-excerpt" class="memory-excerpt"></p>
-          <div id="memory-body" class="memory-body"></div>
+          <div id="memory-summary-block" class="memory-summary-block" hidden>
+            <h2 class="memory-section-label">Summary</h2>
+            <p id="memory-excerpt" class="memory-excerpt"></p>
+          </div>
 
-          <footer class="memory-footer">
-            <a
-              id="memory-add-here"
-              href="add-memory.html"
-              class="btn btn-primary"
-              >Add memory here</a
-            >
-          </footer>
+          <div class="memory-entry-block">
+            <h2 class="memory-section-label">Journal entry</h2>
+            <div id="memory-body" class="memory-body"></div>
+          </div>
         </section>
       </article>
     </main>
+
+    <!-- Full Edit Dialog -->
+    <dialog id="memory-edit-dialog" class="memory-dialog">
+      <h2>Edit <em>Memory</em></h2>
+      <form id="memory-edit-form" class="memory-edit-form">
+        <div class="edit-grid-2">
+          <label class="edit-field">
+            <span>Title</span>
+            <input id="edit-title" type="text" required />
+          </label>
+          <label class="edit-field">
+            <span>Date</span>
+            <input id="edit-date" type="date" required />
+          </label>
+        </div>
+
+        <div class="edit-grid-2">
+          <label class="edit-field">
+            <span>Location / Place</span>
+            <input
+              id="edit-location"
+              type="text"
+              placeholder="e.g. Piazza del Duomo"
+              required />
+          </label>
+          <label class="edit-field">
+            <span>Country</span>
+            <input id="edit-country" type="text" placeholder="e.g. Italy" />
+          </label>
+        </div>
+
+        <label class="edit-field">
+          <span>Tags (comma-separated)</span>
+          <input
+            id="edit-tags"
+            type="text"
+            placeholder="e.g. City, Food & Culture, Sunrise" />
+        </label>
+
+        <label class="edit-field">
+          <span>Summary (short highlight)</span>
+          <textarea
+            id="edit-excerpt"
+            rows="2"
+            placeholder="Brief summary shown on cards..."></textarea>
+        </label>
+
+        <label class="edit-field">
+          <span>Full journal entry</span>
+          <textarea
+            id="edit-journal-body"
+            rows="7"
+            placeholder="Write the full story, reflections, and details..."></textarea>
+        </label>
+
+        <div class="edit-field">
+          <div class="edit-photos-head">
+            <span>Photos</span>
+            <div class="edit-photos-actions">
+              <label class="btn btn-secondary btn-sm">
+                Upload photos
+                <input
+                  id="edit-photo-files"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  hidden />
+              </label>
+            </div>
+          </div>
+
+          <div class="edit-url-row">
+            <input
+              id="edit-photo-url"
+              type="url"
+              placeholder="Or paste an image URL..." />
+            <button
+              id="edit-add-url-btn"
+              type="button"
+              class="btn btn-secondary btn-sm">
+              Add URL
+            </button>
+          </div>
+
+          <div id="edit-photo-list" class="edit-photo-list"></div>
+        </div>
+
+        <div class="edit-dialog-actions">
+          <button
+            id="cancel-memory-edit-btn"
+            type="button"
+            class="btn btn-secondary">
+            Cancel
+          </button>
+          <button
+            id="save-memory-edit-btn"
+            type="submit"
+            class="btn btn-primary">
+            Save changes
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Lightbox Dialog -->
+    <dialog id="photo-lightbox" class="lightbox-dialog">
+      <button
+        id="close-lightbox-btn"
+        type="button"
+        class="lightbox-close"
+        aria-label="Close photo preview">
+        ×
+      </button>
+      <img id="lightbox-img" src="" alt="" />
+    </dialog>
 
     <script type="module" src="../js/memory.js"></script>
   </body>
