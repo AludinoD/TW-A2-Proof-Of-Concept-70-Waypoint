@@ -255,13 +255,23 @@
                   Use my current location
                 </button>
 
-                <div class="field">
+                <div class="field place-picker">
                   <label for="memory-place">Search for a place</label>
                   <input
                     id="memory-place"
                     type="text"
                     class="input"
+                    autocomplete="off"
+                    role="combobox"
+                    aria-expanded="false"
+                    aria-controls="place-menu"
                     placeholder="e.g. Oia, Santorini" />
+                  <div
+                    id="place-menu"
+                    class="place-menu"
+                    role="listbox"
+                    hidden></div>
+                  <datalist id="place-suggestions"></datalist>
                 </div>
 
                 <div class="map-preview-box">
