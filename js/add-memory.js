@@ -24,9 +24,7 @@ function saveGeoCache(cache) {
       GEO_CACHE_KEY,
       JSON.stringify(Object.fromEntries(entries)),
     );
-  } catch {
-    // ignore storage errors
-  }
+  } catch {}
 }
 
 const geocodeCache = loadGeoCache();
@@ -47,7 +45,7 @@ menuBtn?.addEventListener("click", () => {
   if (mobileDrawer) mobileDrawer.hidden = !open;
 });
 
-// DOM refs (matched to add-memory.html)
+// DOM refs
 const form = document.getElementById("memory-form");
 const titleInput = document.getElementById("memory-title");
 const dateInput = document.getElementById("memory-date");
@@ -74,6 +72,16 @@ const flipCameraBtn = document.getElementById("flip-camera-btn");
 const stopCameraBtn = document.getElementById("stop-camera-btn");
 
 const submitBtn = form?.querySelector('button[type="submit"]');
+
+// Prevent accidental Enter-key form submits in single-line inputs
+form?.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  const target = e.target;
+  if (!(target instanceof HTMLElement)) return;
+  if (target.tagName === "TEXTAREA") return;
+  if (target.matches('button[type="submit"], input[type="submit"]')) return;
+  e.preventDefault();
+});
 
 if (dateInput && !dateInput.value) {
   dateInput.value = new Date().toISOString().slice(0, 10);
@@ -124,9 +132,7 @@ function loadCachedEntries() {
 function saveCachedEntries(list) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    // ignore localStorage quota errors
-  }
+  } catch {}
 }
 
 // Tags
@@ -158,6 +164,7 @@ function addTag(raw) {
 tagsInput?.addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === ",") {
     e.preventDefault();
+    e.stopPropagation();
     addTag(tagsInput.value);
     tagsInput.value = "";
   }
@@ -280,9 +287,7 @@ async function reverseGeocodeWithFallback(lat, lng) {
   try {
     const nom = await reverseGeocodeLive(lat, lng);
     if (nom?.country) return nom;
-  } catch {
-    // fall through to fallback
-  }
+  } catch {}
 
   const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lng)}&localityLanguage=en`;
   const res = await fetch(url, { headers: { Accept: "application/json" } });
@@ -329,8 +334,9 @@ function renderSuggestions(results) {
       (r, idx) => `
         <button
           type="button"
-          class="place-option"
+          class="place-option${idx === 0 ? " is-active" : ""}"
           role="option"
+          aria-selected="${idx === 0 ? "true" : "false"}"
           data-place-idx="${idx}"
           data-label="${escapeAttr(r.label)}">
           <span class="place-option-title">${escapeHtml(r.place)}</span>
@@ -339,6 +345,7 @@ function renderSuggestions(results) {
       `,
     )
     .join("");
+  activeSuggestionIndex = 0;
   placeMenu.hidden = false;
   placeInput?.setAttribute("aria-expanded", "true");
 }
@@ -437,9 +444,14 @@ placeInput?.addEventListener("keydown", (e) => {
     e.preventDefault();
     activeSuggestionIndex =
       (activeSuggestionIndex - 1 + options.length) % options.length;
-  } else if (e.key === "Enter" && activeSuggestionIndex >= 0) {
+  } else if (e.key === "Enter") {
     e.preventDefault();
-    selectSuggestionByLabel(options[activeSuggestionIndex].dataset.label);
+    e.stopPropagation();
+    const targetOption =
+      options[activeSuggestionIndex >= 0 ? activeSuggestionIndex : 0];
+    if (targetOption?.dataset.label) {
+      selectSuggestionByLabel(targetOption.dataset.label);
+    }
     return;
   } else if (e.key === "Escape") {
     closePlaceMenu();
@@ -448,9 +460,11 @@ placeInput?.addEventListener("keydown", (e) => {
     return;
   }
 
-  options.forEach((el, i) =>
-    el.classList.toggle("is-active", i === activeSuggestionIndex),
-  );
+  options.forEach((el, i) => {
+    const active = i === activeSuggestionIndex;
+    el.classList.toggle("is-active", active);
+    el.setAttribute("aria-selected", String(active));
+  });
 });
 
 placeInput?.addEventListener("blur", () => {
@@ -717,15 +731,6 @@ form?.addEventListener("submit", async (e) => {
     photos: [...photoDataUrls],
     photo: photoDataUrls[0] || "",
   };
-
-  form?.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter") return;
-    const target = e.target;
-    if (!(target instanceof HTMLElement)) return;
-    if (target.tagName === "TEXTAREA") return;
-    if (target.matches('button[type="submit"], input[type="submit"]')) return;
-    e.preventDefault();
-  });
 
   if (submitBtn) submitBtn.disabled = true;
 
