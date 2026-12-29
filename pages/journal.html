@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="../css/base.css" />
     <link rel="stylesheet" href="../css/home.css" />
     <link rel="stylesheet" href="../css/journal.css" />
+    <link rel="stylesheet" href="../css/memory.css" />
   </head>
   <body>
     <header class="site-header">
@@ -180,15 +181,28 @@
 
     <dialog id="edit-dialog" class="edit-dialog">
       <h2>Edit Memory</h2>
-      <form id="edit-form" class="edit-form">
+      <form id="edit-form" class="edit-form" novalidate>
         <input id="edit-id" type="hidden" />
         <div class="edit-field">
           <label for="edit-title">Title</label>
           <input id="edit-title" type="text" class="filter-input" required />
         </div>
-        <div class="edit-field">
+        <div class="edit-field place-picker">
           <label for="edit-location">Location (City, Country)</label>
-          <input id="edit-location" type="text" class="filter-input" required />
+          <input
+            id="edit-location"
+            type="text"
+            class="filter-input"
+            autocomplete="off"
+            role="combobox"
+            aria-expanded="false"
+            aria-controls="journal-place-menu"
+            required />
+          <div
+            id="journal-place-menu"
+            class="place-menu"
+            role="listbox"
+            hidden></div>
         </div>
         <div class="edit-field">
           <label for="edit-excerpt">Notes</label>

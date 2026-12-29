@@ -4,6 +4,30 @@ import { listEntries, updateEntry, deleteEntry } from "./api.js";
 
 const STORAGE_KEY = "waypoint_journal_entries_v1";
 const SETTINGS_KEY = "waypoint_settings_v1";
+const GEO_CACHE_KEY = "waypoint_geocode_cache_v1";
+
+function loadGeoCache() {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(GEO_CACHE_KEY) || "{}");
+    return new Map(Object.entries(raw || {}));
+  } catch {
+    return new Map();
+  }
+}
+
+function saveGeoCache(cache) {
+  try {
+    const entries = Array.from(cache.entries()).slice(-100);
+    sessionStorage.setItem(
+      GEO_CACHE_KEY,
+      JSON.stringify(Object.fromEntries(entries)),
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const geocodeCache = loadGeoCache();
 
 function loadSettings() {
   try {
@@ -32,6 +56,15 @@ function formatDate(dateStr, format) {
     });
   }
   return dateStr;
+}
+
+function formatLatLng(latNum, lngNum) {
+  const settings = loadSettings();
+  const decimals =
+    Number.isInteger(settings.precision) && settings.precision >= 1
+      ? Math.min(settings.precision, 6)
+      : 4;
+  return `${Number(latNum).toFixed(decimals)}, ${Number(lngNum).toFixed(decimals)}`;
 }
 
 function normalizeTags(entry) {
@@ -73,6 +106,7 @@ function normalizeEntry(entry) {
     title,
     location,
     country,
+    coords: entry.coords || "",
     excerpt,
     journalBody,
     tags,
@@ -108,6 +142,10 @@ function escapeHtml(str = "") {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+function escapeAttr(str = "") {
+  return escapeHtml(str).replaceAll("'", "&#39;");
 }
 
 // Theme & drawer
@@ -159,12 +197,212 @@ const editForm = document.getElementById("edit-form");
 const editIdInput = document.getElementById("edit-id");
 const editTitleInput = document.getElementById("edit-title");
 const editLocationInput = document.getElementById("edit-location");
+const journalPlaceMenu = document.getElementById("journal-place-menu");
 const editExcerptInput = document.getElementById("edit-excerpt");
 const editTagsInput = document.getElementById("edit-tags-input");
 const editTagChips = document.getElementById("edit-tag-chips");
 const cancelEditBtn = document.getElementById("cancel-edit-btn");
 
 let quickEditTags = [];
+let quickEditCountry = "";
+let quickEditCoords = "";
+
+// Top-level Enter guard for single-line inputs in quick-edit dialog
+editForm?.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  const target = e.target;
+  if (!(target instanceof HTMLElement)) return;
+  if (target.tagName === "TEXTAREA") return;
+  if (target.matches('button[type="submit"], input[type="submit"]')) return;
+  e.preventDefault();
+});
+
+// Live geocoding for quick-edit modal
+let placeTimer = null;
+let activeSearchController = null;
+let suggestionMap = new Map();
+let activeSuggestionIndex = -1;
+
+function closeJournalPlaceMenu() {
+  activeSuggestionIndex = -1;
+  if (!journalPlaceMenu) return;
+  journalPlaceMenu.hidden = true;
+  journalPlaceMenu.innerHTML = "";
+  editLocationInput?.setAttribute("aria-expanded", "false");
+}
+
+function applyQuickEditLocation({
+  place,
+  country,
+  coords,
+  updatePlace = false,
+}) {
+  if (updatePlace && editLocationInput && place) {
+    editLocationInput.value = country ? `${place}, ${country}` : place;
+  }
+  if (country) quickEditCountry = country;
+  if (coords) quickEditCoords = coords;
+}
+
+async function searchPlacesLive(query, signal) {
+  const normalized = query.trim().toLowerCase();
+  const key = `search:${normalized}`;
+  if (geocodeCache.has(key)) return geocodeCache.get(key);
+
+  const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&q=${encodeURIComponent(query)}`;
+  const res = await fetch(url, {
+    signal,
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) return [];
+
+  const data = await res.json();
+  const results = (Array.isArray(data) ? data : []).map((hit) => {
+    const label = String(hit.display_name || query).trim();
+    const shortPlace = label.split(",").slice(0, 2).join(", ").trim() || query;
+    return {
+      label,
+      place: shortPlace,
+      country: hit.address?.country || "",
+      coords: formatLatLng(hit.lat, hit.lon),
+    };
+  });
+
+  geocodeCache.set(key, results);
+  saveGeoCache(geocodeCache);
+  return results;
+}
+
+function renderJournalSuggestions(results) {
+  suggestionMap = new Map(results.map((r) => [r.label, r]));
+  activeSuggestionIndex = -1;
+
+  if (!journalPlaceMenu) return;
+  if (!results.length) {
+    closeJournalPlaceMenu();
+    return;
+  }
+
+  journalPlaceMenu.innerHTML = results
+    .map(
+      (r, idx) => `
+        <button
+          type="button"
+          class="place-option${idx === 0 ? " is-active" : ""}"
+          role="option"
+          aria-selected="${idx === 0 ? "true" : "false"}"
+          data-label="${escapeAttr(r.label)}">
+          <span class="place-option-title">${escapeHtml(r.place)}</span>
+          <span class="place-option-meta">${escapeHtml([r.country, r.coords].filter(Boolean).join(" · "))}</span>
+        </button>
+      `,
+    )
+    .join("");
+  activeSuggestionIndex = 0;
+  journalPlaceMenu.hidden = false;
+  editLocationInput?.setAttribute("aria-expanded", "true");
+}
+
+function selectJournalSuggestionByLabel(label) {
+  const picked = suggestionMap.get(label);
+  if (!picked) return;
+  applyQuickEditLocation({
+    place: picked.place,
+    country: picked.country,
+    coords: picked.coords,
+    updatePlace: true,
+  });
+  closeJournalPlaceMenu();
+}
+
+async function runJournalPlaceLookup({ autoApplyTop = false } = {}) {
+  const query = (editLocationInput?.value || "").trim();
+  if (query.length < 3) {
+    closeJournalPlaceMenu();
+    return;
+  }
+
+  activeSearchController?.abort();
+  const controller = new AbortController();
+  activeSearchController = controller;
+
+  try {
+    const results = await searchPlacesLive(query, controller.signal);
+    if (controller.signal.aborted) return;
+    renderJournalSuggestions(results);
+    if (autoApplyTop && results[0]) {
+      applyQuickEditLocation({
+        country: results[0].country,
+        coords: results[0].coords,
+        updatePlace: false,
+      });
+    }
+  } catch (err) {
+    if (err?.name !== "AbortError") {
+      // ignore transient network errors
+    }
+  }
+}
+
+journalPlaceMenu?.addEventListener("mousedown", (e) => {
+  const opt = e.target.closest(".place-option[data-label]");
+  if (!opt) return;
+  e.preventDefault();
+  selectJournalSuggestionByLabel(opt.dataset.label);
+});
+
+editLocationInput?.addEventListener("input", () => {
+  window.clearTimeout(placeTimer);
+  placeTimer = window.setTimeout(() => {
+    runJournalPlaceLookup({ autoApplyTop: false });
+  }, 450);
+});
+
+editLocationInput?.addEventListener("keydown", (e) => {
+  if (journalPlaceMenu?.hidden) return;
+  const options = Array.from(
+    journalPlaceMenu.querySelectorAll(".place-option"),
+  );
+  if (!options.length) return;
+
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    activeSuggestionIndex = (activeSuggestionIndex + 1) % options.length;
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    activeSuggestionIndex =
+      (activeSuggestionIndex - 1 + options.length) % options.length;
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    e.stopPropagation();
+    const targetOption =
+      options[activeSuggestionIndex >= 0 ? activeSuggestionIndex : 0];
+    if (targetOption?.dataset.label) {
+      selectJournalSuggestionByLabel(targetOption.dataset.label);
+    }
+    return;
+  } else if (e.key === "Escape") {
+    closeJournalPlaceMenu();
+    return;
+  } else {
+    return;
+  }
+
+  options.forEach((el, i) => {
+    const active = i === activeSuggestionIndex;
+    el.classList.toggle("is-active", active);
+    el.setAttribute("aria-selected", String(active));
+  });
+});
+
+editLocationInput?.addEventListener("blur", () => {
+  window.setTimeout(closeJournalPlaceMenu, 140);
+});
+
+editLocationInput?.addEventListener("change", () => {
+  window.clearTimeout(placeTimer);
+  runJournalPlaceLookup({ autoApplyTop: true });
+});
 
 function renderQuickEditTags() {
   if (!editTagChips) return;
@@ -194,6 +432,7 @@ function addQuickEditTag(raw) {
 editTagsInput?.addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === ",") {
     e.preventDefault();
+    e.stopPropagation();
     addQuickEditTag(editTagsInput.value);
     editTagsInput.value = "";
   }
@@ -440,7 +679,17 @@ filterToggleBtn?.addEventListener("click", () => {
   if (filterSecondaryGrid) filterSecondaryGrid.hidden = !next;
 });
 
-searchInput?.addEventListener("input", renderEntries);
+let searchTimer = null;
+searchInput?.addEventListener("input", () => {
+  window.clearTimeout(searchTimer);
+  searchTimer = window.setTimeout(renderEntries, 180);
+});
+searchInput?.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && searchInput.value) {
+    searchInput.value = "";
+    renderEntries();
+  }
+});
 countrySelect?.addEventListener("change", renderEntries);
 categorySelect?.addEventListener("change", renderEntries);
 monthSelect?.addEventListener("change", renderEntries);
@@ -490,8 +739,11 @@ gridEl?.addEventListener("click", async (e) => {
     }
 
     if (action === "edit" && editDialog) {
+      closeJournalPlaceMenu();
       editIdInput.value = target.id;
       editTitleInput.value = target.title || "";
+      quickEditCountry = target.country || "";
+      quickEditCoords = target.coords || "";
       editLocationInput.value = [target.location, target.country]
         .filter(Boolean)
         .join(", ");
@@ -513,7 +765,10 @@ gridEl?.addEventListener("click", async (e) => {
   window.location.href = card.dataset.href;
 });
 
-cancelEditBtn?.addEventListener("click", () => editDialog?.close());
+cancelEditBtn?.addEventListener("click", () => {
+  closeJournalPlaceMenu();
+  editDialog?.close();
+});
 
 editForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -531,14 +786,15 @@ editForm?.addEventListener("submit", async (e) => {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  const country = parts.length > 1 ? parts.pop() : "";
+  const parsedCountry = parts.length > 1 ? parts.pop() : "";
   const location = parts.join(", ") || rawLoc;
   const nextTags = [...quickEditTags];
 
   const patch = {
     title: editTitleInput.value.trim(),
     location,
-    country: country || existing.country || "",
+    country: quickEditCountry || parsedCountry || existing.country || "",
+    coords: quickEditCoords || existing.coords || "",
     excerpt: editExcerptInput.value.trim(),
     tags: nextTags,
     category: nextTags[0] || "Journal",
@@ -559,6 +815,7 @@ editForm?.addEventListener("submit", async (e) => {
     );
     saveCachedEntries(entries);
     populateDynamicFilters();
+    closeJournalPlaceMenu();
     editDialog?.close();
     renderEntries();
     showNotice("Memory updated");
@@ -587,10 +844,18 @@ async function refreshJournal({ useCacheFirst = true } = {}) {
         const key = String(item?.id ?? item?._id ?? "");
         const cached = cachedById.get(key);
         const hasRemoteTags = Array.isArray(item?.tags);
+        const hasRemotePhotos =
+          Array.isArray(item?.photos) && item.photos.length;
 
         const merged = {
           ...(cached || {}),
           ...(item || {}),
+          coords: item?.coords || cached?.coords || "",
+          journalBody:
+            item?.journalBody !== undefined && item?.journalBody !== ""
+              ? item.journalBody
+              : cached?.journalBody || "",
+          photos: hasRemotePhotos ? item.photos : (cached?.photos ?? []),
           tags: hasRemoteTags ? item.tags : (cached?.tags ?? []),
           category:
             item?.category !== undefined
