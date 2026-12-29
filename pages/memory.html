@@ -69,15 +69,9 @@
           <span aria-hidden="true">←</span> Back to journal
         </a>
         <div class="memory-topbar-actions">
-          <button id="edit-memory-btn" type="button" class="btn btn-secondary">
-            Edit memory
-          </button>
           <a id="memory-map-link" href="map.html" class="btn btn-secondary"
             >View on map</a
           >
-          <button id="delete-memory-btn" type="button" class="btn btn-danger">
-            Delete memory
-          </button>
         </div>
       </div>
 
@@ -127,6 +121,15 @@
             <div id="memory-body" class="memory-body"></div>
           </div>
         </section>
+
+        <footer class="memory-actions" aria-label="Memory actions">
+          <button id="edit-memory-btn" type="button" class="btn btn-primary">
+            Edit memory
+          </button>
+          <button id="delete-memory-btn" type="button" class="btn btn-danger">
+            Delete memory
+          </button>
+        </footer>
       </article>
     </main>
 
@@ -145,7 +148,7 @@
         </button>
       </div>
 
-      <form id="memory-edit-form" class="memory-edit-form">
+      <form id="memory-edit-form" class="memory-edit-form" novalidate>
         <div class="edit-grid-2">
           <label class="edit-field">
             <span>Title</span>
@@ -158,18 +161,42 @@
         </div>
 
         <div class="edit-grid-2">
-          <label class="edit-field">
-            <span>Location / Place</span>
+          <div class="edit-field place-picker">
+            <label for="edit-location">Location / Place</label>
             <input
               id="edit-location"
               type="text"
-              placeholder="e.g. Piazza del Duomo"
+              autocomplete="off"
+              role="combobox"
+              aria-expanded="false"
+              aria-controls="edit-place-menu"
+              placeholder="Search a place (e.g. Deira, Dubai)"
               required />
-          </label>
-          <label class="edit-field">
-            <span>Country</span>
-            <input id="edit-country" type="text" placeholder="e.g. Italy" />
-          </label>
+            <div
+              id="edit-place-menu"
+              class="place-menu"
+              role="listbox"
+              hidden></div>
+          </div>
+          <div class="edit-field">
+            <label for="edit-country">Country</label>
+            <input
+              id="edit-country"
+              type="text"
+              placeholder="Auto-filled or type country" />
+          </div>
+        </div>
+
+        <div class="edit-locate-row">
+          <button
+            id="edit-locate-btn"
+            type="button"
+            class="btn btn-secondary btn-sm">
+            Use current location
+          </button>
+          <p id="edit-coords-note" class="coords-note">
+            Type a place to pin coordinates automatically.
+          </p>
         </div>
 
         <div class="edit-field">
