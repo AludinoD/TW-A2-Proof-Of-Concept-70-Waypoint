@@ -132,7 +132,10 @@ function loadCachedEntries() {
 function saveCachedEntries(list) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // Tags
@@ -710,6 +713,7 @@ window.addEventListener("pagehide", stopCamera);
 // Form submit
 form?.addEventListener("submit", async (e) => {
   e.preventDefault();
+  stopCamera();
 
   if (tagsInput?.value.trim()) {
     addTag(tagsInput.value);
@@ -751,9 +755,13 @@ form?.addEventListener("submit", async (e) => {
     const currentCache = loadCachedEntries().filter(
       (item) => String(item?.id ?? item?._id) !== String(finalEntry.id),
     );
-    saveCachedEntries([finalEntry, ...currentCache]);
+    const cachedOk = saveCachedEntries([finalEntry, ...currentCache]);
+    if (!cachedOk) {
+      showNotice("Saved to database, but local photo cache is full.");
+    } else {
+      showNotice("Memory saved.");
+    }
 
-    showNotice("Memory saved.");
     window.location.href = `memory.html?id=${encodeURIComponent(finalEntry.id)}`;
   } catch {
     showNotice("Couldn't save memory to database.");

@@ -30,14 +30,45 @@ const BASE_LAYERS = {
   },
 };
 
+function escapeHtml(str = "") {
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function escapeAttr(str = "") {
+  return escapeHtml(str).replaceAll("'", "&#39;");
+}
+
 function parseCoords(entry) {
-  if (typeof entry.coords === "string" && entry.coords.includes(",")) {
+  if (typeof entry?.coords === "string" && entry.coords.includes(",")) {
     const [latRaw, lngRaw] = entry.coords.split(",");
     const lat = Number(latRaw.trim());
     const lng = Number(lngRaw.trim());
-    if (Number.isFinite(lat) && Number.isFinite(lng)) return [lat, lng];
+    if (
+      Number.isFinite(lat) &&
+      Number.isFinite(lng) &&
+      lat >= -90 &&
+      lat <= 90 &&
+      lng >= -180 &&
+      lng <= 180
+    ) {
+      return [lat, lng];
+    }
   }
-  if (entry.country && COUNTRY_CENTROIDS[entry.country]) {
+
+  if (
+    typeof entry?.lat === "number" &&
+    typeof entry?.lng === "number" &&
+    Number.isFinite(entry.lat) &&
+    Number.isFinite(entry.lng)
+  ) {
+    return [entry.lat, entry.lng];
+  }
+
+  if (entry?.country && COUNTRY_CENTROIDS[entry.country]) {
     return { approx: true, latlng: COUNTRY_CENTROIDS[entry.country] };
   }
   return null;
@@ -394,7 +425,7 @@ function render({ emptyMessage = "No matching memories on the map." } = {}) {
 
   if (pinListEl) {
     if (!filtered.length) {
-      pinListEl.innerHTML = `<li class="pin-empty">${emptyMessage}</li>`;
+      pinListEl.innerHTML = `<li class="pin-empty">${escapeHtml(emptyMessage)}</li>`;
     } else {
       pinListEl.innerHTML = filtered
         .map((entry) => {
@@ -407,11 +438,11 @@ function render({ emptyMessage = "No matching memories on the map." } = {}) {
             .join(" · ");
           return `
             <li>
-              <button type="button" class="pin-item${String(entry.id) === String(activeId) ? " is-active" : ""}" data-id="${entry.id}">
-                <img class="pin-thumb" src="${thumb}" alt="" loading="lazy" />
+              <button type="button" class="pin-item${String(entry.id) === String(activeId) ? " is-active" : ""}" data-id="${escapeAttr(entry.id)}">
+                <img class="pin-thumb" src="${escapeAttr(thumb)}" alt="" loading="lazy" />
                 <div style="min-width:0">
-                  <h2 class="pin-title">${entry.title || "Untitled"}</h2>
-                  <p class="pin-sub">${subText}</p>
+                  <h2 class="pin-title">${escapeHtml(entry.title || "Untitled")}</h2>
+                  <p class="pin-sub">${escapeHtml(subText)}</p>
                 </div>
               </button>
             </li>
@@ -476,7 +507,25 @@ async function initMap() {
 
   const remote = await listEntries();
   if (Array.isArray(remote)) {
-    entries = remote;
+    const cachedById = new Map(
+      cached.map((item) => [String(item.id ?? item._id), item]),
+    );
+    entries = remote.map((item) => {
+      const local = cachedById.get(String(item.id ?? item._id));
+      if (!local) return item;
+      return {
+        ...local,
+        ...item,
+        coords: item.coords || local.coords || "",
+        photos:
+          Array.isArray(item.photos) && item.photos.length
+            ? item.photos
+            : Array.isArray(local.photos)
+              ? local.photos
+              : [],
+        photo: item.photo || local.photo || "",
+      };
+    });
     populateCountryFilter();
     render({
       emptyMessage: remote.length
@@ -486,5 +535,9 @@ async function initMap() {
   }
   map.invalidateSize();
 }
+
+window.addEventListener("pageshow", () => {
+  initMap();
+});
 
 initMap();
