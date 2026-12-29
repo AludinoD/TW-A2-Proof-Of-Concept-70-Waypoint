@@ -397,6 +397,62 @@
   margin-top: 0.25rem;
 }
 
+.place-picker {
+  position: relative;
+}
+
+.place-menu {
+  position: absolute;
+  top: calc(100% + 0.3rem);
+  inset-inline: 0;
+  z-index: 50;
+  max-height: 240px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0.3rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.place-menu[hidden] {
+  display: none;
+}
+
+.place-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.12rem;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.place-option:hover,
+.place-option.is-active {
+  background: color-mix(in srgb, var(--accent-primary) 14%, var(--bg-canvas));
+}
+
+.place-option-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.place-option-meta {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
 /* Tag chips + presets */
 .tag-composer {
   display: flex;
