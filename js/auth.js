@@ -240,6 +240,14 @@ function initGoogleAuth() {
     callback: handleGoogleCredential,
   });
 
+  window.google.accounts.id.renderButton(container, {
+    theme: "filled_black",
+    size: "large",
+    shape: "pill",
+    width: container.clientWidth || 320,
+    text: "continue_with",
+  });
+
   const container = document.getElementById("google-auth-btn");
   if (container) {
     window.google.accounts.id.renderButton(container, {
