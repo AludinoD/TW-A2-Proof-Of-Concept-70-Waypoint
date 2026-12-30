@@ -144,5 +144,15 @@ export function publicUser(doc) {
     name: doc.name || "",
     email: doc.email || "",
     provider: doc.provider || "password",
+    bio: doc.bio || "",
+    avatarDataUrl: doc.avatarDataUrl || "",
+    createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
+    preferences: {
+      homeBase: doc.preferences?.homeBase || "",
+      defaultCountry: doc.preferences?.defaultCountry || "",
+      dateFormat: doc.preferences?.dateFormat || "iso",
+      theme: doc.preferences?.theme || "light",
+      precision: doc.preferences?.precision || "2",
+    },
   };
 }

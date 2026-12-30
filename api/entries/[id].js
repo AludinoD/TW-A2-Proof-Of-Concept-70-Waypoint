@@ -10,13 +10,27 @@ function toUserFilter(userId) {
   return userId;
 }
 
+function buildEntryIdFilter(rawId) {
+  if (ObjectId.isValid(rawId)) {
+    return { $or: [{ _id: new ObjectId(rawId) }, { id: rawId }] };
+  }
+  return { id: rawId };
+}
+
 function serializeEntry(doc) {
   const { _id, userId, ...rest } = doc;
   return {
-    id: String(_id),
+    id: rest.id || String(_id),
     userId: String(userId),
     ...rest,
   };
+}
+
+function parseJsonBody(req) {
+  if (typeof req.body === "string") {
+    return JSON.parse(req.body || "{}");
+  }
+  return req.body && typeof req.body === "object" ? req.body : {};
 }
 
 export default async function handler(req, res) {
@@ -26,12 +40,12 @@ export default async function handler(req, res) {
   }
 
   const rawId = Array.isArray(req.query?.id) ? req.query.id[0] : req.query?.id;
-  if (!rawId || !ObjectId.isValid(rawId)) {
+  if (!rawId || typeof rawId !== "string") {
     return res.status(400).json({ error: "Invalid entry ID." });
   }
 
   const query = {
-    _id: new ObjectId(rawId),
+    ...buildEntryIdFilter(rawId),
     userId: toUserFilter(session.sub),
   };
 
@@ -46,7 +60,13 @@ export default async function handler(req, res) {
     }
 
     if (req.method === "PATCH") {
-      const body = req.body && typeof req.body === "object" ? req.body : {};
+      let body;
+      try {
+        body = parseJsonBody(req);
+      } catch {
+        return res.status(400).json({ error: "Invalid JSON body." });
+      }
+
       const { _id, id, userId, createdAt, ...safeUpdates } = body;
 
       const result = await entries.findOneAndUpdate(
@@ -67,14 +87,16 @@ export default async function handler(req, res) {
 
     if (req.method === "DELETE") {
       const result = await entries.deleteOne(query);
-      if (!result.deletedCount)
+      if (!result.deletedCount) {
         return res.status(404).json({ error: "Entry not found." });
+      }
       return res.status(200).json({ ok: true, id: rawId });
     }
 
+    res.setHeader("Allow", "GET, PATCH, DELETE");
     return res.status(405).json({ error: "Method not allowed." });
   } catch (err) {
     console.error("entries/[id] error:", err);
-    return res.status(500).json({ error: "Failed to update journal entry." });
+    return res.status(500).json({ error: "Failed to process journal entry." });
   }
 }
