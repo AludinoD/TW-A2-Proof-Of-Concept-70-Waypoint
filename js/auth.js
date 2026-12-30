@@ -2,6 +2,8 @@ import { applyTheme, getSavedTheme, toggleTheme, showNotice } from "./ui.js";
 
 const SESSION_KEY = "waypoint_session_v1";
 const CACHE_KEY = "waypoint_journal_entries_v1";
+const GOOGLE_CLIENT_ID =
+  "1074837680876-339sh8d7p9t8n3c3cih9j0udtoqd9ina.apps.googleusercontent.com";
 
 const themeBtn = document.getElementById("theme-toggle");
 applyTheme(getSavedTheme(), { animate: false, buttonEl: themeBtn });
@@ -215,21 +217,38 @@ document.getElementById("reset-form")?.addEventListener("submit", async (e) => {
   }
 });
 
-document
-  .getElementById("google-auth-btn")
-  ?.addEventListener("click", async () => {
-    const credential = window.__WAYPOINT_GOOGLE_CREDENTIAL__ || null;
-    if (!credential) {
-      showNotice(
-        "Google Sign-In is ready for your GIS credential / /api/auth/google.",
-      );
-      return;
-    }
-    try {
-      const data = await postAuth("/api/auth/google", { credential });
-      showNotice("Signed in with Google.");
-      saveSessionAndRedirect(data, { provider: "google" });
-    } catch (err) {
-      showNotice(err?.message || "Google sign-in failed.");
-    }
+// Google Sign-In (GIS)
+async function handleGoogleCredential(response) {
+  const credential = response?.credential;
+  if (!credential) {
+    showNotice("No Google credential received.");
+    return;
+  }
+  try {
+    const data = await postAuth("/api/auth/google", { credential });
+    showNotice("Signed in with Google.");
+    saveSessionAndRedirect(data, { provider: "google" });
+  } catch (err) {
+    showNotice(err?.message || "Google sign-in failed.");
+  }
+}
+
+function initGoogleAuth() {
+  if (!window.google?.accounts?.id) return;
+  window.google.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID,
+    callback: handleGoogleCredential,
   });
+
+  const container = document.getElementById("google-auth-btn");
+  if (container) {
+    window.google.accounts.id.renderButton(container, {
+      theme: "outline",
+      size: "large",
+      width: container.offsetWidth || 320,
+      text: "continue_with",
+    });
+  }
+}
+
+window.addEventListener("load", initGoogleAuth);
