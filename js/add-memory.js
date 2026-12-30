@@ -576,17 +576,42 @@ function compressImageFile(file, maxSide = 1400, quality = 0.82) {
 
 function renderPhotoPreviews() {
   if (!previewGrid) return;
-  previewGrid.hidden = photoDataUrls.length === 0;
-  previewGrid.innerHTML = photoDataUrls
-    .map(
-      (src, idx) => `
-        <div class="photo-preview-item">
-          <img src="${escapeAttr(src)}" alt="Preview ${idx + 1}" />
-          <button type="button" data-remove-photo="${idx}" aria-label="Remove photo ${idx + 1}">×</button>
-        </div>
-      `,
-    )
-    .join("");
+  if (!photoDataUrls.length) {
+    previewGrid.hidden = true;
+    previewGrid.innerHTML = "";
+    return;
+  }
+
+  previewGrid.hidden = false;
+  previewGrid.innerHTML =
+    photoDataUrls
+      .map(
+        (src, idx) => `
+          <div
+            class="photo-thumb${idx === 0 ? " is-cover" : ""}"
+            data-cover="${idx}"
+            title="${idx === 0 ? "Cover photo" : "Click to set as cover"}">
+            <img src="${escapeAttr(src)}" alt="Preview ${idx + 1}" />
+            <button
+              type="button"
+              class="photo-remove"
+              data-remove-photo="${idx}"
+              aria-label="Remove photo ${idx + 1}">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18"></path>
+              </svg>
+            </button>
+          </div>
+        `,
+      )
+      .join("") +
+    (photoDataUrls.length < MAX_PHOTOS
+      ? `<button type="button" class="photo-add-tile" id="tray-add-btn" aria-label="Add more photos">
+           <svg viewBox="0 0 24 24" aria-hidden="true">
+             <path d="M12 5v14M5 12h14"></path>
+           </svg>
+         </button>`
+      : "");
 }
 
 async function addFilesToTray(fileList) {
@@ -640,10 +665,34 @@ dropzone?.addEventListener("drop", async (e) => {
 });
 
 previewGrid?.addEventListener("click", (e) => {
-  const btn = e.target.closest("button[data-remove-photo]");
-  if (!btn) return;
-  photoDataUrls.splice(Number(btn.dataset.removePhoto), 1);
-  renderPhotoPreviews();
+  const target = e.target;
+  if (!(target instanceof HTMLElement)) return;
+
+  if (target.closest("#tray-add-btn")) {
+    photoInput?.click();
+    return;
+  }
+
+  const removeBtn = target.closest("button[data-remove-photo]");
+  if (removeBtn) {
+    const idx = Number(removeBtn.getAttribute("data-remove-photo"));
+    if (!Number.isNaN(idx)) {
+      photoDataUrls.splice(idx, 1);
+      renderPhotoPreviews();
+    }
+    return;
+  }
+
+  const thumb = target.closest(".photo-thumb[data-cover]");
+  if (thumb) {
+    const idx = Number(thumb.getAttribute("data-cover"));
+    if (!Number.isNaN(idx) && idx > 0 && idx < photoDataUrls.length) {
+      const [selected] = photoDataUrls.splice(idx, 1);
+      photoDataUrls.unshift(selected);
+      renderPhotoPreviews();
+      showNotice("Updated cover photo.");
+    }
+  }
 });
 
 // Camera controls

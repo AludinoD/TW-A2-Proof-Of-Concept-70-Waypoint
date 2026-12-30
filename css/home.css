@@ -421,6 +421,40 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
+/* Floating Action Button (Mobile) */
+.fab-add-memory {
+  display: none;
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 40;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  color: #fff;
+  border: 1px solid color-mix(in srgb, #000 12%, transparent);
+  box-shadow: 0 10px 24px rgba(18, 17, 15, 0.24);
+  place-items: center;
+  transition:
+    transform 150ms ease,
+    filter 150ms ease;
+}
+
+.fab-add-memory svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.fab-add-memory:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.05);
+}
+
 @media (max-width: 960px) {
   .overview-grid,
   .recent-grid {
@@ -430,12 +464,18 @@
 
 @media (max-width: 900px) {
   .app-nav-links,
-  .dash-header-actions .btn-secondary {
+  .dash-header-actions .btn-secondary,
+  .dash-new-memory-btn,
+  .nav-actions .btn-primary {
     display: none;
   }
 
   .menu-toggle {
     display: inline-grid;
+  }
+
+  .fab-add-memory {
+    display: grid;
   }
 }
 
