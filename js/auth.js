@@ -10,6 +10,7 @@ applyTheme(getSavedTheme(), { animate: false, buttonEl: themeBtn });
 themeBtn?.addEventListener("click", () => {
   const next = toggleTheme(themeBtn);
   showNotice(next === "dark" ? "Dark theme enabled" : "Light theme enabled");
+  initGoogleAuth();
 });
 
 // Show/hide password toggles
@@ -234,29 +235,28 @@ async function handleGoogleCredential(response) {
 }
 
 function initGoogleAuth() {
-  if (!window.google?.accounts?.id) return;
-  window.google.accounts.id.initialize({
+  const idApi = window.google?.accounts?.id;
+  const overlay = document.getElementById("google-gis-overlay");
+  if (!idApi || !overlay) return;
+
+  idApi.initialize({
     client_id: GOOGLE_CLIENT_ID,
     callback: handleGoogleCredential,
   });
 
-  window.google.accounts.id.renderButton(container, {
-    theme: "filled_black",
+  const width = Math.min(
+    Math.max(Math.round(overlay.getBoundingClientRect().width) || 320, 200),
+    400,
+  );
+  overlay.innerHTML = "";
+  idApi.renderButton(overlay, {
+    theme: "outline",
     size: "large",
     shape: "pill",
-    width: container.clientWidth || 320,
+    width,
     text: "continue_with",
   });
-
-  const container = document.getElementById("google-auth-btn");
-  if (container) {
-    window.google.accounts.id.renderButton(container, {
-      theme: "outline",
-      size: "large",
-      width: container.offsetWidth || 320,
-      text: "continue_with",
-    });
-  }
 }
 
 window.addEventListener("load", initGoogleAuth);
+window.addEventListener("resize", initGoogleAuth);
