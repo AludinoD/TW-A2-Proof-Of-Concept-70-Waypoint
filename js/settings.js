@@ -1,4 +1,5 @@
 import { applyTheme, getSavedTheme, toggleTheme, showNotice } from "./ui.js";
+import { clearSession } from "./guard.js";
 import {
   listEntries,
   deleteEntry,
@@ -88,6 +89,22 @@ navLinks.forEach((link) => {
     navLinks.forEach((l) => l.classList.remove("is-active"));
     link.classList.add("is-active");
   });
+});
+
+// Logout
+document.getElementById("logout-link")?.addEventListener("click", async (e) => {
+  e.preventDefault();
+  try {
+    await fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "include",
+    });
+  } catch {}
+  clearSession();
+  try {
+    localStorage.removeItem(ENTRIES_KEY);
+  } catch {}
+  window.location.replace("login.html");
 });
 
 const sections = Array.from(navLinks)
